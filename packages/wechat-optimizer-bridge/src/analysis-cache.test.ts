@@ -1,0 +1,63 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { AnalysisCache } from './analysis-cache'
+
+const temporaryRoots: string[] = []
+
+afterEach(() => {
+  for (const root of temporaryRoots.splice(0))
+    fs.rmSync(root, { recursive: true, force: true })
+})
+
+function createRoot() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-task4-'))
+  temporaryRoots.push(root)
+  return root
+}
+
+describe('analysisCache', () => {
+  it('publishes all run files and current.json atomically', () => {
+    const cache = new AnalysisCache(createRoot())
+    const report = { taskId: 'task-1', value: 'complete' }
+
+    cache.publish({
+      taskId: 'task-1',
+      fingerprint: 'fp-1',
+      report,
+      files: {
+        'analysis-manifest.json': { taskId: 'task-1', fingerprint: 'fp-1' },
+        'wechat-size.before.json': { total: 10 },
+        'wechat-size.after.json': { total: 8 },
+        'dependency-graph.before.json': { nodes: [] },
+        'dependency-graph.after.json': { nodes: [] },
+        'strategy-decisions.json': [],
+        'analysis-report.json': report,
+      },
+    })
+
+    expect(cache.loadCurrent()).toMatchObject({ taskId: 'task-1', fingerprint: 'fp-1' })
+    expect(fs.existsSync(path.join(cache.runDirectory('task-1'), 'analysis-report.json'))).toBe(true)
+    expect(cache.getStatus('fp-1').status).toBe('fresh')
+    expect(cache.getStatus('fp-2').status).toBe('stale')
+  })
+
+  it('keeps the old current pointer when a run fails or is cancelled', () => {
+    const root = createRoot()
+    const cache = new AnalysisCache(root)
+    cache.publish({ taskId: 'old', fingerprint: 'old-fp', report: { taskId: 'old' }, files: { 'analysis-report.json': { taskId: 'old' } } })
+
+    cache.abortRun('new', 'failed')
+
+    expect(cache.loadCurrent()).toMatchObject({ taskId: 'old', fingerprint: 'old-fp' })
+    expect(fs.existsSync(path.join(root, 'node_modules/.cache/zero-wechat-optimizer/runs/new'))).toBe(false)
+  })
+
+  it('reports unknown after restart when no fingerprint can prove consistency', () => {
+    const cache = new AnalysisCache(createRoot())
+    cache.publish({ taskId: 'task-1', fingerprint: 'fp-1', report: {}, files: {} })
+
+    expect(cache.getStatus().status).toBe('unknown')
+  })
+})

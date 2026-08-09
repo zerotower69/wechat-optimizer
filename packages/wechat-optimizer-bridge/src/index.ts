@@ -1,3 +1,5 @@
+export * from './analysis-cache'
+export * from './analysis-orchestrator'
 export * from './auth'
 export * from './editor'
 export * from './http'

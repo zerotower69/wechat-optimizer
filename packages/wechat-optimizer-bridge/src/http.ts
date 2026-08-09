@@ -1,6 +1,7 @@
 import type { NormalizedStrategyDecision } from '@zero/wechat-optimizer-core'
 import type { EventEmitter } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { AnalysisManager } from './analysis-orchestrator'
 import type { AuthorizationManager } from './auth'
 import type { EditorSpawn } from './editor'
 import { Buffer } from 'node:buffer'
@@ -16,6 +17,7 @@ export interface BridgeHttpOptions {
   events?: EventEmitter
   spawn?: EditorSpawn
   web?: { distDir: string }
+  analysis?: AnalysisManager
 }
 
 export function createBridgeHttpHandler(options: BridgeHttpOptions) {
@@ -50,8 +52,26 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
           report: true,
           sourceRead: true,
           sourceOpen: options.source?.allowOpen !== false,
+          ...(options.analysis ? { analysis: true } : {}),
         },
       })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/analysis/status') {
+      if (!requireAuthorization())
+        return
+      return sendJson(response, 200, { task: options.analysis?.status() ?? null, cache: options.analysis?.cache.getStatus() ?? { status: 'unknown' } })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/analysis/start') {
+      if (!requireAuthorization())
+        return
+      if (!options.analysis)
+        return sendJson(response, 503, { error: 'analysis-unavailable' })
+      return sendJson(response, 202, { task: options.analysis.start() })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/analysis/cancel') {
+      if (!requireAuthorization())
+        return
+      return sendJson(response, 200, { cancelled: options.analysis?.cancel() ?? false })
     }
     if (request.method === 'GET' && url.pathname === '/api/authorization/status')
       return sendJson(response, 200, options.auth.status())

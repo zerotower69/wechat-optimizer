@@ -1,3 +1,4 @@
+import type { AnalysisManager } from './analysis-orchestrator'
 import type { AuthorizationOptions } from './auth'
 import type { EditorSpawn } from './editor'
 import type { BridgeHttpOptions } from './http'
@@ -20,6 +21,7 @@ export interface StartBridgeOptions extends Omit<BridgeHttpOptions, 'auth' | 'ev
   spawn?: EditorSpawn
   /** Set `false` to disable the bundled Vue Inspector UI. */
   web?: { distDir?: string } | false
+  analysis?: AnalysisManager
 }
 
 export interface BridgeServer {
@@ -28,6 +30,7 @@ export interface BridgeServer {
   auth: AuthorizationManager
   events: EventEmitter
   web?: { distDir: string }
+  analysis?: AnalysisManager
   close: () => Promise<void>
 }
 
@@ -37,7 +40,8 @@ export async function startBridgeServer(options: StartBridgeOptions): Promise<Br
   const allowedOrigins = options.allowedOrigins ? [...options.allowedOrigins] : []
   const webDistDir = options.web === false ? undefined : options.web?.distDir ?? resolveDefaultWebDistDir()
   const web = webDistDir ? { distDir: path.resolve(webDistDir) } : undefined
-  const server = createServer(createBridgeHttpHandler({ ...options, allowedOrigins, auth, events, web }))
+  const analysis = options.analysis
+  const server = createServer(createBridgeHttpHandler({ ...options, allowedOrigins, auth, events, web, analysis }))
   const websocket = attachBridgeWebSocket(server, {
     auth,
     root: options.root,
@@ -46,10 +50,15 @@ export async function startBridgeServer(options: StartBridgeOptions): Promise<Br
     source: options.source,
     events,
     spawn: options.spawn,
+    analysis,
   })
   let watcher: ProjectWatcher | undefined
   if (options.watch !== false) {
-    watcher = startProjectWatcher(options.root, detail => websocket.broadcast(detail.event, { file: detail.file, at: detail.at }))
+    watcher = startProjectWatcher(options.root, (detail) => {
+      if (detail.event !== 'report.updated')
+        analysis?.markStale()
+      websocket.broadcast(detail.event, { file: detail.file, at: detail.at, cache: detail.event !== 'report.updated' ? 'stale' : undefined })
+    })
   }
   const host = options.host ?? '127.0.0.1'
   await new Promise<void>((resolve, reject) => {
@@ -70,6 +79,7 @@ export async function startBridgeServer(options: StartBridgeOptions): Promise<Br
     auth,
     events,
     web,
+    analysis,
     close: async () => {
       watcher?.close()
       websocket.close()

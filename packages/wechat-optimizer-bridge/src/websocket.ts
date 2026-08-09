@@ -1,6 +1,7 @@
 import type { EventEmitter } from 'node:events'
 import type { IncomingMessage, Server } from 'node:http'
 import type { Socket } from 'node:net'
+import type { AnalysisManager } from './analysis-orchestrator'
 import type { AuthorizationManager } from './auth'
 import type { EditorSpawn } from './editor'
 import { Buffer } from 'node:buffer'
@@ -24,6 +25,7 @@ export interface BridgeWebSocketOptions {
   source?: BridgeWebSocketSourceOptions
   events?: EventEmitter
   spawn?: EditorSpawn
+  analysis?: AnalysisManager
 }
 
 export interface BridgeWebSocketServer {
@@ -58,6 +60,8 @@ export function attachBridgeWebSocket(server: Server, options: BridgeWebSocketOp
 
   const onAuthorizationChanged = (payload: Record<string, unknown>) => broadcast('authorization.changed', payload)
   options.events?.on('authorization.changed', onAuthorizationChanged)
+  const onAnalysisEvent = (payload: Record<string, unknown>) => broadcast('analysis.event', payload)
+  options.analysis?.on('event', onAnalysisEvent)
 
   const onUpgrade = (request: IncomingMessage, socket: Socket) => {
     const origin = request.headers.origin
@@ -97,6 +101,7 @@ export function attachBridgeWebSocket(server: Server, options: BridgeWebSocketOp
       clearInterval(timer)
       server.off('upgrade', onUpgrade)
       options.events?.off('authorization.changed', onAuthorizationChanged)
+      options.analysis?.off('event', onAnalysisEvent)
       for (const state of connections) state.socket.destroy()
       connections.clear()
     },
@@ -176,6 +181,15 @@ function handleMessage(state: ConnectionState, value: unknown, options: BridgeWe
     handleSourceRequest(state, message, options)
     return
   }
+  if (message.type === 'analysis.start') {
+    if (!options.analysis)
+      return sendMessage(state, { type: 'response', requestId: message.requestId, ok: false, error: { code: 'analysis-unavailable', message: 'Analysis is not configured.' } })
+    return sendMessage(state, { type: 'response', requestId: message.requestId, ok: true, payload: options.analysis.start() })
+  }
+  if (message.type === 'analysis.status')
+    return sendMessage(state, { type: 'response', requestId: message.requestId, ok: true, payload: { task: options.analysis?.status() ?? null, cache: options.analysis?.cache.getStatus() ?? { status: 'unknown' } } })
+  if (message.type === 'analysis.cancel')
+    return sendMessage(state, { type: 'response', requestId: message.requestId, ok: true, payload: { cancelled: options.analysis?.cancel() ?? false } })
   sendMessage(state, { type: 'error', requestId: message.requestId, error: { code: 'unsupported-message', message: `Unsupported message type: ${String(message.type)}` } })
 }
 
