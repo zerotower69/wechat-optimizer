@@ -17,9 +17,10 @@
 | 任务 | 状态 | 当前文件进度 |
 | --- | --- | --- |
 | 任务 0 | 已完成 | Node Test ESLint 覆盖、5 个导入恢复、验证和提交均已完成 |
-| 任务 1-10 | 未开始 | 依赖任务 0 基线恢复 |
+| 任务 1 | 进行中 | 等待 Core 适配器协议与指纹文件更新 |
+| 任务 2-10 | 未开始 | 依赖任务 1 接口稳定 |
 
-基线证据：`pnpm build`、`pnpm typecheck`、全部包测试通过；`pnpm test:workspace-tools` 因 ESLint 自动将 `node:test` 改为 `vitest` 而失败。
+基线证据：`pnpm build`、`pnpm typecheck`、全部包测试和 `pnpm test:workspace-tools` 均通过；任务 0 修复前，workspace-tools 曾因 ESLint 自动将 `node:test` 改为 `vitest` 而失败。
 
 ## 任务 0：恢复 Node Test 工作区脚本基线
 
