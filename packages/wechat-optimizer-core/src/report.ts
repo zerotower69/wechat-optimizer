@@ -25,6 +25,15 @@ export interface OptimizerGraphReport {
 }
 
 export interface WechatSizeAnalysis {
+  measurement?: 'official' | 'estimated'
+  stage?: 'before' | 'after'
+  appid?: string
+  appidSource?: string
+  projectDir?: string
+  projectDirSource?: string
+  artifactDir?: string
+  outputDir?: string
+  diagnostics?: unknown[]
   totals?: { size?: number, fileCount?: number }
   packages?: Array<{ root?: string, size?: number, fileCount?: number }>
 }
@@ -76,12 +85,50 @@ export interface PackageSizeComparisonItem {
 }
 
 export interface PackageSizeComparison {
+  measurement: 'official' | 'estimated'
   baselineTotalSize: number
   optimizedTotalSize: number
   totalDelta: number
   baselineFileCount: number
   optimizedFileCount: number
+  total: { baselineSize: number, optimizedSize: number, delta: number, changePercent?: number }
+  main?: PackageSizeComparisonItem
+  subpackages: PackageSizeComparisonItem[]
   packages: PackageSizeComparisonItem[]
+}
+
+export interface CompleteAnalysisReport {
+  schemaVersion: 2
+  generatedAt: string
+  projectDir: string
+  adapter: Record<string, unknown>
+  buildEnvironment: Record<string, unknown>
+  fingerprint: Record<string, unknown>
+  effectiveConfig: { source: string, files: string[] }
+  before: WechatSizeAnalysis
+  after: WechatSizeAnalysis
+  graph: {
+    nodes: unknown[]
+    links: unknown[]
+    coverage: { linkedNodes: number, totalNodes: number, ratio: number }
+  }
+  decisions: unknown[]
+  diagnostics: unknown[]
+  measurement: 'official' | 'estimated'
+  comparison: PackageSizeComparison
+}
+
+export interface CompleteAnalysisReportInput {
+  projectDir: string
+  adapter: Record<string, unknown>
+  buildEnvironment: Record<string, unknown>
+  fingerprint: Record<string, unknown>
+  effectiveConfig: { source: string, files: string[] }
+  before: WechatSizeAnalysis
+  after: WechatSizeAnalysis
+  graph: { nodes?: unknown[], links?: unknown[] }
+  decisions: unknown[]
+  diagnostics: unknown[]
 }
 
 export function loadOptimizerReports(root = process.cwd()): OptimizerReports {
@@ -150,12 +197,19 @@ export function createPackageSizeComparison(reports: OptimizerReports | ProjectR
     return undefined
   const roots = [...new Set([...baseline.packages.keys(), ...optimized.packages.keys()])]
   return {
+    measurement: baseline.measurement === 'official' && optimized.measurement === 'official' ? 'official' : 'estimated',
     baselineTotalSize: baseline.totalSize,
     optimizedTotalSize: optimized.totalSize,
     totalDelta: optimized.totalSize - baseline.totalSize,
     baselineFileCount: baseline.fileCount,
     optimizedFileCount: optimized.fileCount,
-    packages: roots.map((root) => {
+    total: {
+      baselineSize: baseline.totalSize,
+      optimizedSize: optimized.totalSize,
+      delta: optimized.totalSize - baseline.totalSize,
+      changePercent: baseline.totalSize > 0 ? ((optimized.totalSize - baseline.totalSize) / baseline.totalSize) * 100 : undefined,
+    },
+    main: roots.map((root) => {
       const before = baseline.packages.get(root)
       const after = optimized.packages.get(root)
       const baselineSize = before?.size ?? 0
@@ -170,8 +224,65 @@ export function createPackageSizeComparison(reports: OptimizerReports | ProjectR
         baselineFileCount: before?.fileCount ?? 0,
         optimizedFileCount: after?.fileCount ?? 0,
       }
+    }).find(item => item.root === 'main'),
+    subpackages: roots.map((root) => {
+      const before = baseline.packages.get(root)
+      const after = optimized.packages.get(root)
+      const baselineSize = before?.size ?? 0
+      const optimizedSize = after?.size ?? 0
+      const delta = optimizedSize - baselineSize
+      return {
+        root,
+        baselineSize,
+        optimizedSize,
+        delta,
+        changePercent: baselineSize > 0 ? (delta / baselineSize) * 100 : undefined,
+        baselineFileCount: before?.fileCount ?? 0,
+        optimizedFileCount: after?.fileCount ?? 0,
+      }
+    }).filter(item => item.root !== 'main'),
+    packages: roots.map((root) => {
+      const before = baseline.packages.get(root)
+      const after = optimized.packages.get(root)
+      const baselineSize = before?.size ?? 0
+      const optimizedSize = after?.size ?? 0
+      const delta = optimizedSize - baselineSize
+      return { root, baselineSize, optimizedSize, delta, changePercent: baselineSize > 0 ? (delta / baselineSize) * 100 : undefined, baselineFileCount: before?.fileCount ?? 0, optimizedFileCount: after?.fileCount ?? 0 }
     }),
   }
+}
+
+export function mergeAnalysisReport(input: CompleteAnalysisReportInput): CompleteAnalysisReport {
+  if (!isCompleteAnalysisReportInput(input))
+    throw new Error('Incomplete analysis report input')
+  const comparison = createPackageSizeComparison({ reportDir: input.projectDir, before: undefined, after: undefined, decisions: input.decisions, wechatBefore: input.before, wechatAfter: input.after })
+  if (!comparison)
+    throw new Error('Incomplete analysis report measurements')
+  const nodes = input.graph.nodes ?? []
+  const links = input.graph.links ?? []
+  const linkedNodeIds = new Set<string>()
+  for (const link of links) {
+    if (!link || typeof link !== 'object')
+      continue
+    const record = link as Record<string, unknown>
+    if (typeof record.source === 'string')
+      linkedNodeIds.add(record.source)
+    if (typeof record.target === 'string')
+      linkedNodeIds.add(record.target)
+  }
+  const linkedNodes = nodes.filter(node => node && typeof node === 'object' && typeof (node as Record<string, unknown>).id === 'string' && linkedNodeIds.has((node as Record<string, string>).id)).length
+  return {
+    schemaVersion: 2,
+    generatedAt: new Date().toISOString(),
+    ...input,
+    graph: { nodes, links, coverage: { linkedNodes, totalNodes: nodes.length, ratio: nodes.length > 0 ? linkedNodes / nodes.length : 1 } },
+    measurement: comparison.measurement,
+    comparison,
+  }
+}
+
+function isCompleteAnalysisReportInput(input: CompleteAnalysisReportInput): boolean {
+  return Boolean(input && typeof input.projectDir === 'string' && input.adapter && input.buildEnvironment && input.fingerprint && input.effectiveConfig && Array.isArray(input.effectiveConfig.files) && input.before && input.after && input.before.totals && input.after.totals && Array.isArray(input.before.packages) && Array.isArray(input.after.packages) && input.graph && Array.isArray(input.decisions) && Array.isArray(input.diagnostics))
 }
 
 function resolveReportDirectory(root: string): string {
