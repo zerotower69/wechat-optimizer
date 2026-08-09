@@ -1,0 +1,71 @@
+{
+  "name": "@zero/uniapp-optimizer-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "description": "uni-app 分包优化、构建产物分析与可视化工具工作区",
+  "author": {
+    "name": "zerotower",
+    "email": "zerotower@163.com"
+  },
+  "license": "MIT",
+  "packageManager": "pnpm@10.32.1",
+  "scripts": {
+    "build": "pnpm -r --if-present build",
+    "test": "pnpm -r --if-present test",
+    "build:optimizer": "pnpm --filter @zero/uniapp-optimizer build",
+    "test:optimizer": "pnpm --filter @zero/uniapp-optimizer test",
+    "build:artifact-analyzer": "pnpm --filter @zero/wechat-artifact-analyzer build",
+    "test:artifact-analyzer": "pnpm --filter @zero/wechat-artifact-analyzer test",
+    "build:inspector": "pnpm --filter @zero/uniapp-optimizer-inspector build",
+    "test:inspector": "pnpm --filter @zero/uniapp-optimizer-inspector test",
+    "typecheck": "tsc -b",
+    "typecheck:optimizer": "tsc -p packages/uniapp-optimizer/tsconfig.json",
+    "typecheck:inspector": "tsc -p packages/uniapp-optimizer-inspector/tsconfig.json",
+    "typecheck:artifact-analyzer": "tsc -p packages/wechat-artifact-analyzer/tsconfig.json",
+    "build:core": "pnpm --filter @zero/uniapp-optimizer-core build",
+    "test:core": "pnpm --filter @zero/uniapp-optimizer-core test",
+    "build:bridge": "pnpm --filter @zero/uniapp-optimizer-bridge build",
+    "test:bridge": "pnpm --filter @zero/uniapp-optimizer-bridge test",
+    "build:mcp": "pnpm --filter @zero/uniapp-optimizer-mcp build",
+    "test:mcp": "pnpm --filter @zero/uniapp-optimizer-mcp test",
+    "prepare": "simple-git-hooks",
+    "lint": "eslint . --fix --flag unstable_ts_config",
+    "commit": "git-cz",
+    "link:app": "node scripts/link-app.mjs",
+    "unlink:app": "node scripts/unlink-app.mjs",
+    "check:consumer-entry": "node scripts/check-consumer-entry.mjs",
+    "switch:consumer-entry": "node scripts/switch-consumer-entry.mjs",
+    "restore:consumer-entry": "node scripts/restore-consumer-entry.mjs",
+    "test:workspace-tools": "node --test scripts/*.test.mjs",
+    "version:packages": "node scripts/version-packages.mjs",
+    "version:patch": "pnpm version:packages patch",
+    "version:minor": "pnpm version:packages minor",
+    "version:major": "pnpm version:packages major"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "^4.3.0",
+    "@commitlint/cli": "^19.3.0",
+    "@commitlint/config-conventional": "^19.2.2",
+    "commitizen": "^4.3.0",
+    "cz-git": "^1.9.1",
+    "eslint": "^9.21.0",
+    "jiti": "^2.4.2",
+    "lint-staged": "^15.2.2",
+    "simple-git-hooks": "^2.11.1",
+    "typescript": "^5.7.3"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm lint-staged",
+    "commit-msg": "pnpm exec commitlint --edit ${1}"
+  },
+  "lint-staged": {
+    "*.{js,mjs,ts,tsx,vue,md}": [
+      "eslint --fix --flag unstable_ts_config"
+    ]
+  },
+  "config": {
+    "commitizen": {
+      "path": "node_modules/cz-git"
+    }
+  }
+}

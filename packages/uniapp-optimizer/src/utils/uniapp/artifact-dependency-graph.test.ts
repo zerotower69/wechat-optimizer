@@ -1,0 +1,101 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { buildArtifactDependencyGraphSnapshot, buildNodeModulesArtifactDependencyGraph, resolveArtifactDependencyClosure } from './artifact-dependency-graph'
+
+const temporaryDirectories: string[] = []
+
+function writeFile(rootDir: string, relativePath: string, content: string) {
+  const filePath = path.join(rootDir, relativePath)
+  fs.mkdirSync(path.dirname(filePath), { recursive: true })
+  fs.writeFileSync(filePath, content)
+}
+
+afterEach(() => {
+  for (const directory of temporaryDirectories.splice(0)) {
+    fs.rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+describe('artifact dependency graph', () => {
+  it('finds package dependencies from relative require and usingComponents paths', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-artifact-graph-'))
+    temporaryDirectories.push(distDir)
+
+    writeFile(distDir, 'node-modules/@scope/a/components/index.js', 'require("../../../b/index.js")')
+    writeFile(distDir, 'node-modules/@scope/a/components/index.json', JSON.stringify({
+      usingComponents: {
+        dependency: '../../../b/component/index',
+      },
+    }))
+    writeFile(distDir, 'node-modules/b/index.js', 'require("../c/index.js")')
+    writeFile(distDir, 'node-modules/b/component/index.js', '')
+    writeFile(distDir, 'node-modules/c/index.js', '')
+
+    const graph = buildNodeModulesArtifactDependencyGraph(distDir)
+
+    expect([...graph.dependencies.get('@scope/a') ?? []]).toEqual(['b'])
+    expect([...graph.dependencies.get('b') ?? []]).toEqual(['c'])
+    expect([...resolveArtifactDependencyClosure(graph, ['@scope/a'])]).toEqual(['@scope/a', 'b', 'c'])
+  })
+
+  it('captures final artifact edges and cross-subpackage diagnostics', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-artifact-snapshot-'))
+    temporaryDirectories.push(distDir)
+
+    writeFile(distDir, 'app.json', JSON.stringify({
+      subPackages: [{ root: 'pages-client', pages: ['index'] }],
+    }))
+    writeFile(distDir, 'common/vendor.js', [
+      'require("../pages-client/common/vendor.js")',
+      'require("./missing.js")',
+    ].join('\n'))
+    writeFile(distDir, 'pages-client/common/vendor.js', '')
+    writeFile(distDir, 'pages-client/allowed.js', 'require("../common/vendor.js")')
+    writeFile(distDir, 'pages-client/index.json', JSON.stringify({
+      usingComponents: { card: './components/card' },
+    }))
+    writeFile(distDir, 'pages-client/components/card.js', '')
+    writeFile(distDir, 'pages-client/index.wxml', '<import src="./section.wxml" />')
+    writeFile(distDir, 'pages-client/section.wxml', '')
+    writeFile(distDir, 'pages-client/index.wxss', '@import "./theme.wxss";')
+    writeFile(distDir, 'pages-client/theme.wxss', '')
+
+    const snapshot = buildArtifactDependencyGraphSnapshot(distDir)
+
+    expect(snapshot).toMatchObject({
+      schemaVersion: 1,
+      stage: 'final',
+    })
+    expect(snapshot.nodes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'common/vendor.js', scope: 'main' }),
+      expect.objectContaining({ id: 'pages-client/common/vendor.js', scope: 'subpackage', subpackageRoot: 'pages-client' }),
+    ]))
+    expect(snapshot.links).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: 'common/vendor.js', target: 'pages-client/common/vendor.js', type: 'static', referenceType: 'require' }),
+      expect.objectContaining({ source: 'pages-client/index.json', target: 'pages-client/components/card.js', type: 'static', referenceType: 'using-component' }),
+      expect.objectContaining({ source: 'pages-client/index.wxml', target: 'pages-client/section.wxml', type: 'static', referenceType: 'template-import' }),
+      expect.objectContaining({ source: 'pages-client/index.wxss', target: 'pages-client/theme.wxss', type: 'static', referenceType: 'style-import' }),
+    ]))
+    expect(snapshot.diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'cross-subpackage-sync-reference',
+        source: 'common/vendor.js',
+        target: 'pages-client/common/vendor.js',
+        referenceType: 'require',
+      }),
+      expect.objectContaining({
+        type: 'missing-relative-reference',
+        source: 'common/vendor.js',
+        request: './missing.js',
+      }),
+    ]))
+    expect(snapshot.diagnostics).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'cross-subpackage-sync-reference',
+        source: 'pages-client/allowed.js',
+      }),
+    ]))
+  })
+})

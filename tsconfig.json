@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/uniapp-optimizer-core" },
+    { "path": "./packages/uniapp-optimizer" },
+    { "path": "./packages/uniapp-optimizer-inspector" },
+    { "path": "./packages/wechat-artifact-analyzer" },
+    { "path": "./packages/uniapp-optimizer-bridge" },
+    { "path": "./packages/uniapp-optimizer-mcp" }
+  ]
+}

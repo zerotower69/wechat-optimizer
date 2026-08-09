@@ -1,0 +1,68 @@
+{
+  "name": "@zero/uniapp-optimizer",
+  "type": "module",
+  "version": "1.0.0",
+  "packageManager": "pnpm@10.32.1+sha512.a706938f0e89ac1456b6563eab4edf1d1faf3368d1191fc5c59790e96dc918e4456ab2e67d613de1043d2e8c81f87303e6b40d4ffeca9df15ef1ad567348f2be",
+  "description": "uni-app 分包优化插件化实现",
+  "author": {
+    "name": "zerotower",
+    "email": "zerotower@163.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "Uniapp",
+    "Vue",
+    "Vite",
+    "Vite-Plugin"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./client": {
+      "types": "./client.d.ts"
+    }
+  },
+  "main": "dist/index.cjs",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.mts",
+  "files": [
+    "LICENSE",
+    "client.d.ts",
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run build",
+    "prepare": "npm run build"
+  },
+  "peerDependencies": {
+    "@vue/compiler-sfc": "^3.0.0",
+    "vite": "^4.0.0 || ^5.0.0",
+    "vue": "^3.0.0"
+  },
+  "dependencies": {
+    "@zero/uniapp-optimizer-core": "workspace:*",
+    "ast-kit": "^2.2.0",
+    "chalk": "4.1.2",
+    "magic-string": "^0.30.21"
+  },
+  "devDependencies": {
+    "@babel/types": "^7.28.4",
+    "@types/node": "^22.10.2",
+    "@vue/compiler-sfc": "3.4.21",
+    "tsdown": "^0.18.1",
+    "typescript": "^5.7.3",
+    "vite": "^4.0.0",
+    "vitest": "0.34.6"
+  }
+}

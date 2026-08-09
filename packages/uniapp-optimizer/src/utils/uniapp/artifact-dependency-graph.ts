@@ -1,0 +1,396 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+export type ArtifactDependencyScope = 'main' | 'subpackage' | 'node-modules'
+export type ArtifactDependencyReferenceType = 'require' | 'dynamic-import' | 'using-component' | 'template-import' | 'style-import'
+
+export interface ArtifactDependencyNode {
+  readonly id: string
+  readonly scope: ArtifactDependencyScope
+  readonly subpackageRoot?: string
+  readonly nodeModulePackage?: string
+  readonly extension: string
+}
+
+export interface ArtifactDependencyLink {
+  readonly source: string
+  readonly target: string
+  readonly type: 'static' | 'dynamic'
+  readonly referenceType: ArtifactDependencyReferenceType
+  readonly request: string
+}
+
+export interface ArtifactDependencyDiagnostic {
+  readonly type: 'missing-relative-reference' | 'cross-subpackage-sync-reference' | 'dynamic-relative-reference'
+  readonly source: string
+  readonly request: string
+  readonly target?: string
+  readonly referenceType: ArtifactDependencyReferenceType
+  readonly message: string
+}
+
+export interface ArtifactDependencyGraphSnapshot {
+  readonly schemaVersion: 1
+  readonly stage: 'final'
+  readonly nodes: ArtifactDependencyNode[]
+  readonly links: ArtifactDependencyLink[]
+  readonly diagnostics: ArtifactDependencyDiagnostic[]
+  readonly packagePaths: Record<string, string>
+  readonly dependencies: Record<string, string[]>
+}
+
+export interface ArtifactDependencyGraph {
+  readonly packagePaths: ReadonlyMap<string, string>
+  readonly dependencies: ReadonlyMap<string, ReadonlySet<string>>
+}
+
+interface ArtifactFile {
+  absolutePath: string
+  relativePath: string
+  node: ArtifactDependencyNode
+}
+
+function collectFiles(dir: string, extensions: ReadonlySet<string>): string[] {
+  if (!fs.existsSync(dir)) {
+    return []
+  }
+
+  const files: string[] = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const entryPath = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...collectFiles(entryPath, extensions))
+    }
+    else if (extensions.has(path.extname(entry.name))) {
+      files.push(entryPath)
+    }
+  }
+  return files
+}
+
+function findPackagePaths(distDir: string) {
+  const nodeModulesDir = path.join(distDir, 'node-modules')
+  const packagePaths = new Map<string, string>()
+  if (!fs.existsSync(nodeModulesDir)) {
+    return packagePaths
+  }
+
+  for (const entry of fs.readdirSync(nodeModulesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue
+    }
+    const entryPath = path.join(nodeModulesDir, entry.name)
+    if (!entry.name.startsWith('@')) {
+      packagePaths.set(entry.name, entryPath)
+      continue
+    }
+    for (const packageEntry of fs.readdirSync(entryPath, { withFileTypes: true })) {
+      if (packageEntry.isDirectory()) {
+        packagePaths.set(`${entry.name}/${packageEntry.name}`, path.join(entryPath, packageEntry.name))
+      }
+    }
+  }
+  return packagePaths
+}
+
+function toPosix(value: string) {
+  return value.replace(/\\/g, '/')
+}
+
+function readSubpackageRoots(distDir: string) {
+  const appJsonPath = path.join(distDir, 'app.json')
+  if (!fs.existsSync(appJsonPath)) {
+    return new Set<string>()
+  }
+
+  try {
+    const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8')) as {
+      subPackages?: Array<{ root?: unknown }>
+      subpackages?: Array<{ root?: unknown }>
+    }
+    const subPackages = Array.isArray(appJson.subPackages)
+      ? appJson.subPackages
+      : Array.isArray(appJson.subpackages) ? appJson.subpackages : []
+    return new Set(subPackages
+      .map(item => typeof item.root === 'string' ? toPosix(item.root).replace(/^\/+|\/+$/g, '') : '')
+      .filter(Boolean))
+  }
+  catch {
+    return new Set<string>()
+  }
+}
+
+function getNodeModuleInfo(relativePath: string) {
+  const segments = relativePath.split('/').filter(Boolean)
+  const markerIndex = segments.indexOf('node-modules')
+  if (markerIndex === -1) {
+    return undefined
+  }
+
+  const packageSegments = segments.slice(markerIndex + 1)
+  if (!packageSegments.length) {
+    return undefined
+  }
+  const packageName = packageSegments[0].startsWith('@')
+    ? packageSegments.slice(0, 2).join('/')
+    : packageSegments[0]
+  return {
+    packageName,
+    subpackageRoot: markerIndex > 0 ? segments.slice(0, markerIndex).join('/') : undefined,
+  }
+}
+
+function classifyArtifactFile(relativePath: string, subpackageRoots: ReadonlySet<string>): ArtifactDependencyNode {
+  const nodeModuleInfo = getNodeModuleInfo(relativePath)
+  if (nodeModuleInfo) {
+    return {
+      id: relativePath,
+      scope: 'node-modules',
+      subpackageRoot: nodeModuleInfo.subpackageRoot,
+      nodeModulePackage: nodeModuleInfo.packageName,
+      extension: path.posix.extname(relativePath),
+    }
+  }
+
+  const firstSegment = relativePath.split('/')[0]
+  const subpackageRoot = subpackageRoots.has(firstSegment)
+    ? firstSegment
+    : undefined
+  return {
+    id: relativePath,
+    scope: subpackageRoot ? 'subpackage' : 'main',
+    subpackageRoot,
+    extension: path.posix.extname(relativePath),
+  }
+}
+
+function collectArtifactFiles(distDir: string, subpackageRoots: ReadonlySet<string>) {
+  const files: ArtifactFile[] = []
+  for (const absolutePath of collectFiles(distDir, new Set(['.js', '.json', '.wxml', '.wxss']))) {
+    const relativePath = toPosix(path.relative(distDir, absolutePath))
+    files.push({
+      absolutePath,
+      relativePath,
+      node: classifyArtifactFile(relativePath, subpackageRoots),
+    })
+  }
+  return files
+}
+
+function resolveArtifactFile(filePath: string, filesByPath: ReadonlyMap<string, ArtifactFile>, request: string) {
+  const cleanRequest = request.split(/[?#]/)[0]
+  const basePath = path.normalize(path.resolve(path.dirname(filePath), cleanRequest))
+  const candidates = [
+    basePath,
+    `${basePath}.js`,
+    `${basePath}.json`,
+    `${basePath}.wxml`,
+    `${basePath}.wxss`,
+    path.join(basePath, 'index.js'),
+    path.join(basePath, 'index.json'),
+    path.join(basePath, 'index.wxml'),
+    path.join(basePath, 'index.wxss'),
+  ]
+  return candidates
+    .map(candidate => filesByPath.get(candidate))
+    .find((file): file is ArtifactFile => !!file)
+}
+
+function addArtifactReference(
+  sourceFile: ArtifactFile,
+  request: string,
+  type: 'static' | 'dynamic',
+  referenceType: ArtifactDependencyReferenceType,
+  filesByPath: ReadonlyMap<string, ArtifactFile>,
+  links: ArtifactDependencyLink[],
+  diagnostics: ArtifactDependencyDiagnostic[],
+) {
+  if (!request.startsWith('.')) {
+    return
+  }
+
+  const targetFile = resolveArtifactFile(sourceFile.absolutePath, filesByPath, request)
+  if (!targetFile) {
+    diagnostics.push({
+      type: type === 'dynamic' ? 'dynamic-relative-reference' : 'missing-relative-reference',
+      source: sourceFile.relativePath,
+      request,
+      referenceType,
+      message: `无法解析相对引用 ${request}`,
+    })
+    return
+  }
+
+  links.push({
+    source: sourceFile.relativePath,
+    target: targetFile.relativePath,
+    type,
+    referenceType,
+    request,
+  })
+
+  const sourceSubpackage = sourceFile.node.subpackageRoot
+  const targetSubpackage = targetFile.node.subpackageRoot
+  const isForbiddenCrossSubpackageReference = !sourceSubpackage
+    ? !!targetSubpackage
+    : !!targetSubpackage && sourceSubpackage !== targetSubpackage
+  if (type === 'static' && isForbiddenCrossSubpackageReference) {
+    diagnostics.push({
+      type: 'cross-subpackage-sync-reference',
+      source: sourceFile.relativePath,
+      request,
+      target: targetFile.relativePath,
+      referenceType,
+      message: `同步引用跨越分包边界：${sourceFile.relativePath} -> ${targetFile.relativePath}`,
+    })
+  }
+}
+
+function collectStaticReferences(file: ArtifactFile) {
+  const content = fs.readFileSync(file.absolutePath, 'utf8')
+  const references: Array<{
+    request: string
+    type: 'static' | 'dynamic'
+    referenceType: ArtifactDependencyReferenceType
+  }> = []
+
+  if (file.node.extension === '.js') {
+    for (const match of content.matchAll(/require\(\s*(['"])([^'"]+)\1\s*\)/g)) {
+      references.push({ request: match[2], type: 'static', referenceType: 'require' })
+    }
+    for (const match of content.matchAll(/(?:import|require)\(\s*(?!['"])([^)]+)\)/g)) {
+      references.push({ request: match[1].trim(), type: 'dynamic', referenceType: 'dynamic-import' })
+    }
+    for (const match of content.matchAll(/import\(\s*(['"])([^'"]+)\1\s*\)/g)) {
+      references.push({ request: match[2], type: 'dynamic', referenceType: 'dynamic-import' })
+    }
+  }
+
+  if (file.node.extension === '.json') {
+    try {
+      const parsed = JSON.parse(content) as { usingComponents?: Record<string, unknown> }
+      for (const request of Object.values(parsed.usingComponents ?? {})) {
+        if (typeof request === 'string') {
+          references.push({ request, type: 'static', referenceType: 'using-component' })
+        }
+      }
+    }
+    catch {
+      // Ignore non-JSON artifacts emitted with a .json suffix.
+    }
+  }
+
+  if (file.node.extension === '.wxml') {
+    for (const match of content.matchAll(/<(?:import|include)\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/g)) {
+      references.push({ request: match[1], type: 'static', referenceType: 'template-import' })
+    }
+  }
+
+  if (file.node.extension === '.wxss') {
+    for (const match of content.matchAll(/@import\s+["']([^"']+)["']/g)) {
+      references.push({ request: match[1], type: 'static', referenceType: 'style-import' })
+    }
+  }
+
+  return references
+}
+
+export function buildArtifactDependencyGraphSnapshot(distDir: string): ArtifactDependencyGraphSnapshot {
+  const subpackageRoots = readSubpackageRoots(distDir)
+  const files = collectArtifactFiles(distDir, subpackageRoots)
+  const filesByPath = new Map(files.map(file => [path.normalize(file.absolutePath), file]))
+  const links: ArtifactDependencyLink[] = []
+  const diagnostics: ArtifactDependencyDiagnostic[] = []
+
+  for (const file of files) {
+    for (const reference of collectStaticReferences(file)) {
+      addArtifactReference(file, reference.request, reference.type, reference.referenceType, filesByPath, links, diagnostics)
+    }
+  }
+
+  const packagePaths = findPackagePaths(distDir)
+  const packageGraph = buildNodeModulesArtifactDependencyGraph(distDir)
+  return {
+    schemaVersion: 1,
+    stage: 'final',
+    nodes: files.map(file => file.node),
+    links: [...new Map(links.map(link => [`${link.type}:${link.referenceType}:${link.source}->${link.target}:${link.request}`, link])).values()],
+    diagnostics,
+    packagePaths: Object.fromEntries([...packagePaths.entries()].map(([name, packagePath]) => [name, toPosix(path.relative(distDir, packagePath))])),
+    dependencies: Object.fromEntries([...packageGraph.dependencies.entries()].map(([name, dependencies]) => [name, [...dependencies]])),
+  }
+}
+
+function resolvePackageByPath(packagePaths: ReadonlyMap<string, string>, filePath: string) {
+  const matches = [...packagePaths.entries()]
+    .filter(([, packagePath]) => filePath === packagePath || filePath.startsWith(`${packagePath}${path.sep}`))
+    .sort(([, left], [, right]) => right.length - left.length)
+  return matches[0]?.[0]
+}
+
+function addRelativeRequestDependency(
+  dependencies: Set<string>,
+  packageName: string,
+  packagePaths: ReadonlyMap<string, string>,
+  filePath: string,
+  request: string,
+) {
+  if (!request.startsWith('.')) {
+    return
+  }
+  const dependency = resolvePackageByPath(packagePaths, path.resolve(path.dirname(filePath), request))
+  if (dependency && dependency !== packageName) {
+    dependencies.add(dependency)
+  }
+}
+
+function findJsonComponentRequests(filePath: string) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as { usingComponents?: Record<string, unknown> }
+    return Object.values(parsed.usingComponents ?? []).filter((value): value is string => typeof value === 'string')
+  }
+  catch {
+    return []
+  }
+}
+
+export function buildNodeModulesArtifactDependencyGraph(distDir: string): ArtifactDependencyGraph {
+  const packagePaths = findPackagePaths(distDir)
+  const dependencies = new Map<string, ReadonlySet<string>>()
+
+  for (const [packageName, packagePath] of packagePaths) {
+    const packageDependencies = new Set<string>()
+    for (const filePath of collectFiles(packagePath, new Set(['.js', '.json']))) {
+      const content = fs.readFileSync(filePath, 'utf8')
+      for (const match of content.matchAll(/require\((['"])(\.{1,2}\/[^'"]+)\1\)/g)) {
+        addRelativeRequestDependency(packageDependencies, packageName, packagePaths, filePath, match[2])
+      }
+      if (filePath.endsWith('.json')) {
+        for (const request of findJsonComponentRequests(filePath)) {
+          addRelativeRequestDependency(packageDependencies, packageName, packagePaths, filePath, request)
+        }
+      }
+    }
+    dependencies.set(packageName, packageDependencies)
+  }
+
+  return { packagePaths, dependencies }
+}
+
+export function resolveArtifactDependencyClosure(graph: ArtifactDependencyGraph, packageNames: readonly string[]) {
+  const resolved = new Set<string>()
+  const pending = [...packageNames]
+  while (pending.length > 0) {
+    const packageName = pending.shift()!
+    if (resolved.has(packageName)) {
+      continue
+    }
+    resolved.add(packageName)
+    for (const dependency of graph.dependencies.get(packageName) ?? []) {
+      if (!resolved.has(dependency)) {
+        pending.push(dependency)
+      }
+    }
+  }
+  return resolved
+}

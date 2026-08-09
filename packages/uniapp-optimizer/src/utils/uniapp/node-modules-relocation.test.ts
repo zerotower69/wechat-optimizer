@@ -1,0 +1,72 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { relocateNodeModulesPackages } from './node-modules-relocation'
+
+const temporaryDirectories: string[] = []
+
+afterEach(() => {
+  for (const directory of temporaryDirectories.splice(0)) {
+    fs.rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+describe('relocateNodeModulesPackages', () => {
+  it('copies packages, rewrites subpackage references, and removes unused main copies', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-relocation-'))
+    temporaryDirectories.push(distDir)
+
+    const sourceDir = path.join(distDir, 'node-modules/@scope/pkg/component')
+    const targetDir = path.join(distDir, 'pages-demo/components')
+    fs.mkdirSync(sourceDir, { recursive: true })
+    fs.mkdirSync(targetDir, { recursive: true })
+    fs.mkdirSync(path.join(distDir, 'common'), { recursive: true })
+    fs.writeFileSync(path.join(distDir, 'common/vendor.js'), '')
+    fs.writeFileSync(path.join(sourceDir, 'index.js'), 'require("../../../../common/vendor.js")')
+    fs.writeFileSync(path.join(targetDir, 'index.json'), JSON.stringify({
+      usingComponents: {
+        demo: '../../node-modules/@scope/pkg/component/index',
+      },
+    }))
+    fs.writeFileSync(path.join(targetDir, 'index.js'), 'const component = "../../node-modules/@scope/pkg/component/index.js"')
+
+    const result = relocateNodeModulesPackages({
+      distDir,
+      plans: [{ packageName: '@scope/pkg', subpackages: ['pages-demo/'] }],
+    })
+
+    expect(result).toEqual({ moved: 1, removed: 1, skipped: 0 })
+    expect(fs.existsSync(path.join(distDir, 'node-modules/@scope/pkg'))).toBe(false)
+    expect(fs.existsSync(path.join(distDir, 'pages-demo/node-modules/@scope/pkg/component/index.js'))).toBe(true)
+    expect(fs.readFileSync(path.join(targetDir, 'index.json'), 'utf8')).toContain('../node-modules/@scope/pkg/component/index')
+    expect(fs.readFileSync(path.join(targetDir, 'index.js'), 'utf8')).toContain('../node-modules/@scope/pkg/component/index.js')
+    expect(fs.readFileSync(path.join(distDir, 'pages-demo/node-modules/@scope/pkg/component/index.js'), 'utf8'))
+      .toContain('../../../../../common/vendor.js')
+  })
+
+  it('copies the static artifact dependency closure for a relocation plan', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-relocation-'))
+    temporaryDirectories.push(distDir)
+
+    fs.mkdirSync(path.join(distDir, 'node-modules/@scope/a/component'), { recursive: true })
+    fs.mkdirSync(path.join(distDir, 'node-modules/b/component'), { recursive: true })
+    fs.writeFileSync(path.join(distDir, 'node-modules/@scope/a/component/index.json'), JSON.stringify({
+      usingComponents: { dependency: '../../../b/component/index' },
+    }))
+    fs.writeFileSync(path.join(distDir, 'node-modules/b/component/index.js'), '')
+
+    const result = relocateNodeModulesPackages({
+      distDir,
+      plans: [{
+        packageName: '@scope/a',
+        subpackages: ['pages-demo'],
+        dependencies: 'static',
+      }],
+    })
+
+    expect(result).toEqual({ moved: 2, removed: 2, skipped: 0 })
+    expect(fs.existsSync(path.join(distDir, 'pages-demo/node-modules/@scope/a/component/index.json'))).toBe(true)
+    expect(fs.existsSync(path.join(distDir, 'pages-demo/node-modules/b/component/index.js'))).toBe(true)
+  })
+})

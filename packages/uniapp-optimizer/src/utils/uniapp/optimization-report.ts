@@ -1,0 +1,58 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import type { OptimizationGraphStages, ReportOptions, StrategyDecision } from '../../type'
+import type { StaticDependencyGraphSnapshot } from './static-dependency-graph'
+
+export interface OptimizationReportPayload {
+  rootDir: string
+  options: ReportOptions
+  graph?: StaticDependencyGraphSnapshot
+  stages?: OptimizationGraphStages
+  decisions: readonly StrategyDecision[]
+}
+
+function resolveOutputPath(rootDir: string, option: boolean | undefined, defaultFilename: string) {
+  if (!option) {
+    return undefined
+  }
+  return path.join(rootDir, 'node_modules/.cache/zero-uniapp-optimizer', defaultFilename)
+}
+
+function writeJson(outputPath: string, value: unknown) {
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true })
+  fs.writeFileSync(outputPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+}
+
+/** 将通用图快照和策略决策暴露给可视化或自定义构建报告。 */
+export function emitOptimizationReports(payload: OptimizationReportPayload) {
+  const { rootDir, options, graph, stages, decisions } = payload
+  if (graph) {
+    options.onGraph?.(graph)
+    const graphPath = resolveOutputPath(rootDir, options.graph?.plan, 'dependency-graph.plan.json')
+    if (graphPath) {
+      writeJson(graphPath, graph)
+    }
+  }
+
+  if (stages && Object.keys(stages).length > 0) {
+    options.onGraphStages?.(stages)
+    const stageOutputs: Array<[keyof OptimizationGraphStages, string]> = [
+      ['before', 'dependency-graph.before.json'],
+      ['plan', 'dependency-graph.plan.json'],
+      ['after', 'dependency-graph.after.json'],
+    ]
+    for (const [stage, filename] of stageOutputs) {
+      const snapshot = stages[stage]
+      const stagePath = resolveOutputPath(rootDir, options.graph?.[stage], filename)
+      if (snapshot && stagePath) {
+        writeJson(stagePath, snapshot)
+      }
+    }
+  }
+
+  options.onDecisions?.(decisions)
+  const decisionsPath = resolveOutputPath(rootDir, options.decisions, 'strategy-decisions.json')
+  if (decisionsPath) {
+    writeJson(decisionsPath, decisions)
+  }
+}

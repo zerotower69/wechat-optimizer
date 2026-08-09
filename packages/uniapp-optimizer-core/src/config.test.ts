@@ -1,0 +1,55 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createOptimizationControl, defineInspectorConfig, loadInspectorConfig } from './config'
+
+const fixtures: string[] = []
+
+function createFixture(files: Record<string, string>) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-optimizer-config-'))
+  fixtures.push(root)
+  for (const [filename, content] of Object.entries(files)) {
+    fs.writeFileSync(path.join(root, filename), content)
+  }
+  return root
+}
+
+afterEach(() => {
+  for (const fixture of fixtures.splice(0)) fs.rmSync(fixture, { recursive: true, force: true })
+})
+
+describe('inspector config', () => {
+  it('loads inspector.config and preserves existing optimizer option names', () => {
+    const root = createFixture({
+      'inspector.config.mjs': `export default { optimizer: { dependencies: { strategy: [{ name: 'decoration' }] }, mainPackage: { dependencies: ['@scope/shared'] } } }`,
+    })
+
+    const loaded = loadInspectorConfig({ root })
+
+    expect(loaded.source).toBe('inspector.config.mjs')
+    expect(loaded.config.optimizer.dependencies?.strategy).toHaveLength(1)
+    expect(loaded.config.optimizer.mainPackage?.dependencies).toEqual(['@scope/shared'])
+  })
+
+  it('reports missing and conflicting config files without silently selecting one', () => {
+    const missingRoot = createFixture({})
+    expect(loadInspectorConfig({ root: missingRoot }).diagnostics[0]).toMatchObject({ code: 'config-missing' })
+
+    const conflictRoot = createFixture({
+      'inspector.config.mjs': 'export default {}',
+      'inspector.config.js': 'export default {}',
+    })
+    expect(() => loadInspectorConfig({ root: conflictRoot })).toThrow(/multiple inspector config files/i)
+  })
+
+  it('keeps legacy optimizer options as a compatibility fallback', () => {
+    expect(createOptimizationControl({ dependencies: {} }).usesLegacyOptions).toBe(true)
+    expect(createOptimizationControl({ enabled: false, dependencies: {} }).enabled).toBe(false)
+  })
+
+  it('returns the original object from defineInspectorConfig', () => {
+    const config = defineInspectorConfig({ optimizer: { logger: false } })
+    expect(config.optimizer.logger).toBe(false)
+  })
+})
