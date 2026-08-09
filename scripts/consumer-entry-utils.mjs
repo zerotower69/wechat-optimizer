@@ -4,11 +4,17 @@ import path from 'node:path'
 import { getStatePath } from './link-utils.mjs'
 
 const sourceImports = [
-  "'./plugins/vite-uniapp-optimizer/src/index'",
-  "'./plugins/vite-uniapp-optimizer/src/utils/uniapp'",
+  '\'./plugins/vite-wechat-optimizer/src/index\'',
+  '\'./plugins/vite-wechat-optimizer/src/utils/uniapp\'',
 ]
 
-const packageImport = "'@uni-ku/bundle-optimizer'"
+const packageImports = [
+  '\'@uni-ku/bundle-optimizer\'',
+  '\'@zero/wechat-optimizer\'',
+]
+
+// 历史一键迁移（source -> package）使用的替换目标，保持与旧流程一致。
+const switchTargetImport = '\'@uni-ku/bundle-optimizer\''
 
 export function getConsumerConfigPath(appDirectory) {
   const candidates = ['vite.config.mts', 'vite.config.ts']
@@ -27,7 +33,7 @@ export function getConsumerEntryStatePath(workspaceRoot, appDirectory) {
 export function inspectConsumerEntry(configPath) {
   const content = fs.readFileSync(configPath, 'utf8')
   const sourceImportCount = sourceImports.reduce((count, sourceImport) => count + content.split(sourceImport).length - 1, 0)
-  const packageImportCount = content.split(packageImport).length - 1
+  const packageImportCount = packageImports.reduce((count, packageImport) => count + content.split(packageImport).length - 1, 0)
   return {
     configPath,
     sourceImportCount,
@@ -58,7 +64,7 @@ export function switchConsumerEntry(workspaceRoot, appDirectory) {
   if (fs.existsSync(statePath)) {
     throw new Error(`Existing consumer-entry backup found; restore it before switching again: ${statePath}`)
   }
-  const modifiedContent = sourceImports.reduce((content, sourceImport) => content.replaceAll(sourceImport, packageImport), inspected.content)
+  const modifiedContent = sourceImports.reduce((content, sourceImport) => content.replaceAll(sourceImport, switchTargetImport), inspected.content)
   fs.mkdirSync(path.dirname(statePath), { recursive: true })
   fs.writeFileSync(statePath, `${JSON.stringify({
     schemaVersion: 1,

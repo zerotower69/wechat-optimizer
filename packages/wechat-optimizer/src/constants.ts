@@ -1,0 +1,110 @@
+import process from 'node:process'
+import { diffStrings } from './utils/diff-strings'
+
+/**
+ * `js`|`jsx`|`ts`|`uts`|`tsx`|`mjs`|`json`
+ * @description json 文件会被处理成 js 模块
+ */
+export const EXTNAME_JS_RE = /\.(js|jsx|ts|uts|tsx|mjs|json)$/
+export const JS_TYPES_RE = /\.(?:j|t)sx?$|\.mjs$/
+
+export const knownJsSrcRE
+  = /\.(?:[jt]sx?|m[jt]s|vue|marko|svelte|astro|imba|mdx)(?:$|\?)/
+
+export const CSS_LANGS_RE
+  = /\.(css|less|sass|scss|styl|stylus|pcss|postcss|sss)(?:$|\?)/
+
+/** `assets` 或者 `./assets` 开头的文件夹 */
+export const ASSETS_DIR_RE = /^(\.?\/)?assets\//
+
+/** `src` 或者 `./src` 开头的文件夹 */
+export const SRC_DIR_RE = /^(\.?\/)?src\//
+
+/** 文件后缀 */
+export const EXT_RE = /\.\w+$/
+
+export function isCSSRequest(request: string): boolean {
+  return CSS_LANGS_RE.test(request)
+}
+
+interface UniEnv {
+  rootDir: string
+  inputDir: string
+  outputDir: string
+  srcDiffPath: string
+}
+
+let cachedUniEnv: UniEnv | undefined
+
+/**
+ * 惰性解析 uni 构建环境变量。
+ * 只有在构建期真正用到路径时才要求 `VITE_ROOT_DIR` / `UNI_INPUT_DIR` / `UNI_OUTPUT_DIR` 存在，
+ * 保证 `import { createStrategy } from '@zero/wechat-optimizer'` 这类纯导入场景（Bridge、MCP、配置文件加载）不会在模块作用域抛错。
+ */
+function resolveUniEnv(): UniEnv {
+  if (cachedUniEnv)
+    return cachedUniEnv
+
+  /**
+   * 项目根路径
+   *
+   * // TODO: 后续自实现项目根路径的查找
+   */
+  const rootDir = process.env.VITE_ROOT_DIR
+  if (!rootDir) {
+    throw new Error('`ROOT_DIR` is not defined')
+  }
+
+  /**
+   * Uniapp 业务源码入口
+   */
+  const inputDir = process.env.UNI_INPUT_DIR
+  if (!inputDir) {
+    throw new Error('`UNI_INPUT_DIR` is not defined')
+  }
+
+  // UNI_INPUT_DIR 必须包含于 ROOT_DIR
+  if (!(`${inputDir}/`).startsWith(rootDir)) {
+    throw new Error('`UNI_INPUT_DIR` need startsWith `ROOT_DIR`')
+  }
+
+  /**
+   * Uniapp 输出目录
+   */
+  const outputDir = process.env.UNI_OUTPUT_DIR
+  if (!outputDir) {
+    throw new Error('`UNI_OUTPUT_DIR` is not defined')
+  }
+
+  const pathDiff = diffStrings(rootDir, inputDir)
+  cachedUniEnv = {
+    rootDir,
+    inputDir,
+    outputDir,
+    /**
+     * uniapp 业务源码路径与项目根路径的差异
+     */
+    srcDiffPath: !pathDiff.diffA && !pathDiff.suffix && pathDiff.prefix === rootDir ? pathDiff.diffB : '',
+  }
+  return cachedUniEnv
+}
+
+/** 项目根路径（调用时解析，需要构建环境已设置 `VITE_ROOT_DIR`） */
+export function getRootDir(): string {
+  return resolveUniEnv().rootDir
+}
+
+/** Uniapp 业务源码入口（调用时解析） */
+export function getUniInputDir(): string {
+  return resolveUniEnv().inputDir
+}
+
+/** Uniapp 输出目录（调用时解析） */
+export function getUniOutputDir(): string {
+  return resolveUniEnv().outputDir
+}
+
+/** 业务源码路径与项目根路径的差异（调用时解析） */
+export function getUniSrcDiffPath(): string {
+  return resolveUniEnv().srcDiffPath
+}

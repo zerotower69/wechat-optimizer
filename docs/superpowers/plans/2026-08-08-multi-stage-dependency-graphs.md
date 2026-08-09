@@ -2,7 +2,7 @@
 
 > **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans（逐任务实现此计划）。步骤使用复选框（`- [ ]`）语法来跟踪进度。
 
-**目标：** 为 `vite-uniapp-optimizer` 保留原始、核心和最终三份依赖图快照，并在不破坏现有 `reports.graph` 配置的前提下，为可视化和优化分析提供稳定数据。
+**目标：** 为 `vite-wechat-optimizer` 保留原始、核心和最终三份依赖图快照，并在不破坏现有 `reports.graph` 配置的前提下，为可视化和优化分析提供稳定数据。
 
 **架构：** `raw` 和 `core` 复用现有 Rollup `StaticDependencyGraph` 及其缓存；`raw` 在首次建图后采集，`core` 在策略与分包归属完成后采集。`final` 在 `closeBundle` 完成搬迁和 `app.json` overlay 后扫描真实构建产物，使用独立的 artifact 图模型表达文件位置、静态引用、缺失目标和跨分包同步引用。
 
@@ -13,10 +13,10 @@
 ### 任务 1：定义三阶段快照和报告配置
 
 **文件：**
-- 修改：`plugins/vite-uniapp-optimizer/src/type.d.ts`
-- 修改：`plugins/vite-uniapp-optimizer/src/common/ParseOptions.ts`
-- 修改：`plugins/vite-uniapp-optimizer/src/utils/uniapp/static-dependency-graph.ts`
-- 测试：`plugins/vite-uniapp-optimizer/src/utils/uniapp/static-dependency-graph.test.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/type.d.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/common/ParseOptions.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/utils/uniapp/static-dependency-graph.ts`
+- 测试：`plugins/vite-wechat-optimizer/src/utils/uniapp/static-dependency-graph.test.ts`
 
 - [ ] **步骤 1：为阶段和快照补充类型测试**
 
@@ -32,17 +32,17 @@
 
 - [ ] **步骤 4：运行静态图测试**
 
-运行：`npx vitest run plugins/vite-uniapp-optimizer/src/utils/uniapp/static-dependency-graph.test.ts`
+运行：`npx vitest run plugins/vite-wechat-optimizer/src/utils/uniapp/static-dependency-graph.test.ts`
 
 预期：所有静态图测试通过，并验证旧快照字段仍存在。
 
 ### 任务 2：实现最终构建产物依赖图
 
 **文件：**
-- 修改：`plugins/vite-uniapp-optimizer/src/utils/uniapp/artifact-dependency-graph.ts`
-- 修改：`plugins/vite-uniapp-optimizer/src/utils/uniapp/index.ts`
-- 修改：`plugins/vite-uniapp-optimizer/src/type.d.ts`
-- 测试：`plugins/vite-uniapp-optimizer/src/utils/uniapp/artifact-dependency-graph.test.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/utils/uniapp/artifact-dependency-graph.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/utils/uniapp/index.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/type.d.ts`
+- 测试：`plugins/vite-wechat-optimizer/src/utils/uniapp/artifact-dependency-graph.test.ts`
 
 - [ ] **步骤 1：补充产物图失败场景测试**
 
@@ -58,17 +58,17 @@
 
 - [ ] **步骤 4：运行产物图测试**
 
-运行：`npx vitest run plugins/vite-uniapp-optimizer/src/utils/uniapp/artifact-dependency-graph.test.ts`
+运行：`npx vitest run plugins/vite-wechat-optimizer/src/utils/uniapp/artifact-dependency-graph.test.ts`
 
 预期：产物节点、边、缺失引用和跨分包引用断言全部通过。
 
 ### 任务 3：接入 raw/core/final 生命周期和报告输出
 
 **文件：**
-- 修改：`plugins/vite-uniapp-optimizer/src/plugin/subpackages-optimization.ts`
-- 修改：`plugins/vite-uniapp-optimizer/src/utils/uniapp/optimization-report.ts`
-- 修改：`plugins/vite-uniapp-optimizer/src/utils/uniapp/optimization-report.test.ts`
-- 修改：`plugins/vite-uniapp-optimizer/src/utils/uniapp/index.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/plugin/subpackages-optimization.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/utils/uniapp/optimization-report.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/utils/uniapp/optimization-report.test.ts`
+- 修改：`plugins/vite-wechat-optimizer/src/utils/uniapp/index.ts`
 
 - [ ] **步骤 1：为报告输出补充三阶段失败测试**
 
@@ -88,14 +88,14 @@
 
 - [ ] **步骤 5：运行报告测试**
 
-运行：`npx vitest run plugins/vite-uniapp-optimizer/src/utils/uniapp/optimization-report.test.ts`
+运行：`npx vitest run plugins/vite-wechat-optimizer/src/utils/uniapp/optimization-report.test.ts`
 
 预期：旧报告格式兼容，新三阶段报告文件和统一回调均通过断言。
 
 ### 任务 4：补充文档并执行验证
 
 **文件：**
-- 修改：`plugins/vite-uniapp-optimizer/README.md`
+- 修改：`plugins/vite-wechat-optimizer/README.md`
 - 修改：`docs/rules.md`
 
 - [ ] **步骤 1：补充三阶段报告配置说明**
@@ -104,7 +104,7 @@
 
 - [ ] **步骤 2：运行插件完整测试**
 
-运行：`npx vitest run plugins/vite-uniapp-optimizer`
+运行：`npx vitest run plugins/vite-wechat-optimizer`
 
 预期：插件测试全部通过。
 

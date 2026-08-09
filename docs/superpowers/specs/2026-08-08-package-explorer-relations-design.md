@@ -2,7 +2,7 @@
 
 ## 1. 背景
 
-`@zero/uniapp-optimizer-inspector` 已能展示聚焦依赖图、包体积图表和右侧节点摘要，但当前交互存在两个缺口：
+`@zero/wechat-optimizer-inspector` 已能展示聚焦依赖图、包体积图表和右侧节点摘要，但当前交互存在两个缺口：
 
 1. 左侧 `Package explorer` 只展示可选的聚合节点，无法继续查看 package 内的目录和真实模块。
 2. 右侧 `Modules`、`Relations` 数值卡没有可执行动作，用户无法通过它们定位模块或检查关系。
@@ -247,7 +247,7 @@ interface InspectorUiState {
 
 ```bash
 cd /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni
-npx --no-install zero-uni-inspect run --host 127.0.0.1 --port 4173
+npx --no-install wechat-inspector-legacy run --host 127.0.0.1 --port 4173
 ```
 
 浏览器人工验证：
@@ -262,13 +262,13 @@ npx --no-install zero-uni-inspect run --host 127.0.0.1 --port 4173
 变更限定在：
 
 ```text
-packages/uniapp-optimizer-inspector/src/
-packages/uniapp-optimizer-inspector/src/*.test.ts
+packages/wechat-optimizer-inspector/src/
+packages/wechat-optimizer-inspector/src/*.test.ts
 ```
 
 不修改：
 
 ```text
 wechat-app/psy-sdk-uni/
-packages/uniapp-optimizer/src/
+packages/wechat-optimizer/src/
 ```

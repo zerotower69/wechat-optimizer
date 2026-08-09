@@ -2,12 +2,14 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import {
   defaultPackageName,
   describeLinkTarget,
   getPackageTarget,
   getStatePath,
+  knownWorkspacePackages,
   parseArguments,
   readLinkState,
   realpathIfExists,
@@ -15,18 +17,15 @@ import {
 
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-function main() {
-  const options = parseArguments(process.argv.slice(2))
-  const packageName = options.package ?? defaultPackageName
-  if (!options['app-dir']) {
-    throw new Error('Required argument: --app-dir <path>')
-  }
-
-  const appDirectory = path.resolve(options['app-dir'])
+function unlinkPackage(appDirectory, packageName, lenient) {
   const targetPath = getPackageTarget(appDirectory, packageName)
   const statePath = getStatePath(workspaceRoot, appDirectory, packageName)
   const state = readLinkState(statePath)
   if (!state) {
+    if (lenient) {
+      console.log(`Skipped ${packageName}: no link state found.`)
+      return
+    }
     throw new Error(`No link state found; refusing to remove anything: ${targetPath}`)
   }
   if (!state.ownedByTool) {
@@ -44,7 +43,8 @@ function main() {
 
   for (const binLink of state.binLinks ?? []) {
     const binTarget = describeLinkTarget(binLink.targetPath)
-    if (binTarget.kind === 'missing') continue
+    if (binTarget.kind === 'missing')
+      continue
     if (binTarget.kind !== 'symlink' || binTarget.realpath !== binLink.sourcePath) {
       throw new Error(`Bin link changed; refusing to remove ${binLink.targetPath}`)
     }
@@ -58,6 +58,18 @@ function main() {
   fs.unlinkSync(targetPath)
   fs.unlinkSync(statePath)
   console.log(`Unlinked: ${packageName} from ${targetPath}`)
+}
+
+function main() {
+  const options = parseArguments(process.argv.slice(2), ['all'])
+  if (!options['app-dir']) {
+    throw new Error('Required argument: --app-dir <path>')
+  }
+  const appDirectory = path.resolve(options['app-dir'])
+  const packageNames = options.all ? knownWorkspacePackages : [options.package ?? defaultPackageName]
+  for (const packageName of packageNames) {
+    unlinkPackage(appDirectory, packageName, Boolean(options.all))
+  }
 }
 
 try {

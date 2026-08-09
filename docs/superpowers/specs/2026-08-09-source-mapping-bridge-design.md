@@ -16,30 +16,30 @@
 ## 2. Package Boundaries
 
 ```text
-@zero/uniapp-optimizer-core
-        ├── @zero/uniapp-optimizer
-        ├── @zero/uniapp-optimizer-bridge
-        ├── @zero/uniapp-optimizer-inspector
-        └── @zero/uniapp-optimizer-mcp
+@zero/wechat-optimizer-core
+        ├── @zero/wechat-optimizer
+        ├── @zero/wechat-optimizer-bridge
+        ├── @zero/wechat-optimizer-inspector
+        └── @zero/wechat-optimizer-mcp
 ```
 
-### `@zero/uniapp-optimizer-core`
+### `@zero/wechat-optimizer-core`
 
 提供配置加载、配置校验、报告模型、节点映射、项目元数据、路径白名单、源码读取和编辑器命令生成等纯能力。Core 不负责 HTTP、WebSocket 或 MCP Transport。
 
-### `@zero/uniapp-optimizer`
+### `@zero/wechat-optimizer`
 
 仅提供 Vite/uni-app 构建期优化插件。`vite.config.*` 只注册插件和传入插件级控制参数，不再传入优化业务策略。
 
-### `@zero/uniapp-optimizer-bridge`
+### `@zero/wechat-optimizer-bridge`
 
 本地运行的 HTTP + WebSocket 服务，负责项目根目录授权、Origin 校验、Token 会话、源码读取、实时报告通知和本地编辑器打开。
 
-### `@zero/uniapp-optimizer-inspector`
+### `@zero/wechat-optimizer-inspector`
 
 可线上部署的 UI。用户输入本地 Bridge 地址后连接服务，不直接访问文件系统，不直接执行 MCP。
 
-### `@zero/uniapp-optimizer-mcp`
+### `@zero/wechat-optimizer-mcp`
 
 独立 MCP 适配器。默认直接调用 Core，不强制启动 Bridge；需要和在线 UI 共用会话时可增加 Bridge Client 模式。
 
@@ -312,13 +312,13 @@ read_source_file
 新增 Bridge 命令：
 
 ```bash
-npx zero-uniapp-bridge run \
+npx wechat-inspector run \
   --project-root /path/to/project \
   --host 127.0.0.1 \
   --port 4173
 ```
 
-保留独立 MCP CLI，默认直接调用 Core。旧 `zero-uni-inspect run` 保留兼容，并提示迁移到 Bridge + 在线 UI。
+保留独立 MCP CLI，默认直接调用 Core。旧 `wechat-inspector-legacy run` 保留兼容，并提示迁移到 Bridge + 在线 UI。
 
 ## 9. Validation
 
@@ -409,7 +409,7 @@ type AppRoute = '/' | '/analysis' | '/error'
 
 ### Default behavior
 
-- 小程序默认继续使用当前稳定的 `@zero/uniapp-optimizer` 配置和本地包。
+- 小程序默认继续使用当前稳定的 `@zero/wechat-optimizer` 配置和本地包。
 - 新的源码映射、Bridge、在线 Inspector 和 MCP 能力不自动加入 `build:mp-weixin` 主链路。
 - 新插件能力通过显式环境变量或 `Optimization({ enabled: true })` 开启。
 - 未开启时不读取 `inspector.config.*`，不启动 Bridge，不生成源码映射数据。

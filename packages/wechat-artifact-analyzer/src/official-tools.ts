@@ -8,7 +8,8 @@ async function inspectOptionalPackage(name: WechatOfficialToolStatus['name']): P
       : moduleValue as Record<string, unknown>
     const version = typeof packageValue.version === 'string' ? packageValue.version : undefined
     return { name, available: true, version }
-  } catch (error) {
+  }
+  catch (error) {
     return {
       name,
       available: false,

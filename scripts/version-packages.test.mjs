@@ -1,23 +1,27 @@
 import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { execFileSync, spawnSync } from 'node:child_process'
-import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import test from 'vitest'
 
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const versionScript = path.join(workspaceRoot, 'scripts/version-packages.mjs')
 const publishedPackageDirectories = [
-  'packages/uniapp-optimizer',
-  'packages/uniapp-optimizer-inspector',
+  'packages/wechat-optimizer-core',
+  'packages/wechat-optimizer',
+  'packages/wechat-optimizer-bridge',
+  'packages/wechat-optimizer-inspector',
+  'packages/wechat-optimizer-inspector-web',
+  'packages/wechat-optimizer-mcp',
   'packages/wechat-artifact-analyzer',
 ]
 
-function createWorkspace(versions = ['1.0.0', '1.0.0', '1.0.0']) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-uniapp-versioning-'))
+function createWorkspace(versions = publishedPackageDirectories.map(() => '1.0.0')) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-wechat-versioning-'))
   fs.writeFileSync(path.join(directory, 'package.json'), `${JSON.stringify({
-    name: '@zero/uniapp-optimizer-workspace',
+    name: '@zero/wechat-optimizer-workspace',
     private: true,
     version: '0.1.0',
   }, null, 2)}\n`)
@@ -35,7 +39,7 @@ function createWorkspace(versions = ['1.0.0', '1.0.0', '1.0.0']) {
 }
 
 function readVersions(directory) {
-  return publishedPackageDirectories.map((packageDirectory) => JSON.parse(fs.readFileSync(
+  return publishedPackageDirectories.map(packageDirectory => JSON.parse(fs.readFileSync(
     path.join(directory, packageDirectory, 'package.json'),
     'utf8',
   )).version)
@@ -58,7 +62,7 @@ test('increments all published packages without changing the private workspace v
 
   const output = runVersionCommand(directory, 'minor')
 
-  assert.deepEqual(readVersions(directory), ['1.1.0', '1.1.0', '1.1.0'])
+  assert.deepEqual(readVersions(directory), publishedPackageDirectories.map(() => '1.1.0'))
   assert.equal(JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8')).version, '0.1.0')
   assert.match(output, /1\.0\.0 -> 1\.1\.0/)
 })
@@ -68,17 +72,19 @@ test('accepts an explicit semantic version', () => {
 
   runVersionCommand(directory, '2.4.6')
 
-  assert.deepEqual(readVersions(directory), ['2.4.6', '2.4.6', '2.4.6'])
+  assert.deepEqual(readVersions(directory), publishedPackageDirectories.map(() => '2.4.6'))
 })
 
 test('refuses to overwrite mismatched published package versions', () => {
-  const directory = createWorkspace(['1.0.0', '1.0.1', '1.0.0'])
+  const mismatchedVersions = publishedPackageDirectories.map(() => '1.0.0')
+  mismatchedVersions[1] = '1.0.1'
+  const directory = createWorkspace(mismatchedVersions)
 
   assert.throws(
     () => runVersionCommand(directory, 'patch'),
     /Published package versions must match/,
   )
-  assert.deepEqual(readVersions(directory), ['1.0.0', '1.0.1', '1.0.0'])
+  assert.deepEqual(readVersions(directory), mismatchedVersions)
 })
 
 test('rejects invalid version input', () => {

@@ -2,7 +2,7 @@
 
 > **面向 AI 代理的工作者：** 必需子技能：使用 `superpowers:subagent-driven-development`（推荐）或 `superpowers:executing-plans` 逐任务实现此计划。步骤使用复选框（`- [ ]`）语法来跟踪进度。
 
-**目标：** 为 `@zero/uniapp-optimizer-inspector` 增加可展开的三级 Package Explorer、模块/关系通用弹窗，以及从模块和关系列表到依赖图的定位能力。
+**目标：** 为 `@zero/wechat-optimizer-inspector` 增加可展开的三级 Package Explorer、模块/关系通用弹窗，以及从模块和关系列表到依赖图的定位能力。
 
 **架构：** 在服务端生成可视化模型时，针对 `before`、`plan`、`after` 各阶段预先构建可 JSON 序列化的 `ModuleIndex`。浏览器端只读取该索引管理三级树、模块弹窗和关系弹窗；现有依赖图仍保留聚合渲染，但用单独的 `selectedModuleId` 与 `focusedRelationKey` 将真实模块和关系映射到聚合图节点。
 
@@ -14,29 +14,29 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| 创建 `packages/uniapp-optimizer-inspector/src/module-index.ts` | 从 `VisualizationStage` 构建 package、目录组、真实模块、模块关系和跨 package 关系的阶段索引。 |
-| 创建 `packages/uniapp-optimizer-inspector/src/module-index.test.ts` | 验证索引结构、关系分组、缺失端点和阶段隔离。 |
-| 修改 `packages/uniapp-optimizer-inspector/src/report.ts` | 扩展 `VisualizationModel` 并在创建模型时缓存每个阶段的 `ModuleIndex`。 |
-| 修改 `packages/uniapp-optimizer-inspector/src/report.test.ts` | 断言创建的模型携带稳定、可序列化的阶段索引。 |
-| 修改 `packages/uniapp-optimizer-inspector/src/visualize.ts` | 渲染三级树、两行名称、`InspectorModal`、关系 Tab、图谱聚焦和所有事件处理。 |
-| 修改 `packages/uniapp-optimizer-inspector/src/visualize.test.ts` | 覆盖新 HTML 契约、弹窗、Tab、两行截断样式和运行时入口标记。 |
+| 创建 `packages/wechat-optimizer-inspector/src/module-index.ts` | 从 `VisualizationStage` 构建 package、目录组、真实模块、模块关系和跨 package 关系的阶段索引。 |
+| 创建 `packages/wechat-optimizer-inspector/src/module-index.test.ts` | 验证索引结构、关系分组、缺失端点和阶段隔离。 |
+| 修改 `packages/wechat-optimizer-inspector/src/report.ts` | 扩展 `VisualizationModel` 并在创建模型时缓存每个阶段的 `ModuleIndex`。 |
+| 修改 `packages/wechat-optimizer-inspector/src/report.test.ts` | 断言创建的模型携带稳定、可序列化的阶段索引。 |
+| 修改 `packages/wechat-optimizer-inspector/src/visualize.ts` | 渲染三级树、两行名称、`InspectorModal`、关系 Tab、图谱聚焦和所有事件处理。 |
+| 修改 `packages/wechat-optimizer-inspector/src/visualize.test.ts` | 覆盖新 HTML 契约、弹窗、Tab、两行截断样式和运行时入口标记。 |
 
 不修改：
 
 ```text
 /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni/
-packages/uniapp-optimizer/src/
+packages/wechat-optimizer/src/
 ```
 
 ## 任务 1：建立可序列化的 ModuleIndex
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-inspector/src/module-index.ts`
-- 测试：`packages/uniapp-optimizer-inspector/src/module-index.test.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/module-index.ts`
+- 测试：`packages/wechat-optimizer-inspector/src/module-index.test.ts`
 
 - [ ] **步骤 1：编写失败的索引测试**
 
-在 `packages/uniapp-optimizer-inspector/src/module-index.test.ts` 创建一个包含 `main`、`pages-client`、两个目录组、三条正常关系和一条缺失端点关系的 `VisualizationStage` fixture；测试必须验证：
+在 `packages/wechat-optimizer-inspector/src/module-index.test.ts` 创建一个包含 `main`、`pages-client`、两个目录组、三条正常关系和一条缺失端点关系的 `VisualizationStage` fixture；测试必须验证：
 
 ```ts
 import { describe, expect, it } from 'vitest'
@@ -63,14 +63,14 @@ it('groups raw modules, indexes direct links, and preserves unresolved links', (
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- module-index.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- module-index.test.ts
 ```
 
 预期：测试失败，报错 `Failed to resolve import "./module-index"`。
 
 - [ ] **步骤 3：实现索引类型和构建函数**
 
-在 `packages/uniapp-optimizer-inspector/src/module-index.ts` 定义仅由对象和数组组成的类型，避免 `Map`/`Set` 出现在返回值中：
+在 `packages/wechat-optimizer-inspector/src/module-index.ts` 定义仅由对象和数组组成的类型，避免 `Map`/`Set` 出现在返回值中：
 
 ```ts
 import type { VisualizationLink, VisualizationNode, VisualizationStage } from './report'
@@ -171,7 +171,7 @@ export function createModuleIndex(stage: VisualizationStage): ModuleIndex {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- module-index.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- module-index.test.ts
 ```
 
 预期：`module-index.test.ts` 全部通过。
@@ -195,13 +195,13 @@ it('returns empty serializable collections for a stage without nodes or links', 
 ## 任务 2：把阶段索引加入 VisualizationModel
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/report.ts:45-109`
-- 修改：`packages/uniapp-optimizer-inspector/src/report.ts:329-344`
-- 测试：`packages/uniapp-optimizer-inspector/src/report.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/report.ts:45-109`
+- 修改：`packages/wechat-optimizer-inspector/src/report.ts:329-344`
+- 测试：`packages/wechat-optimizer-inspector/src/report.test.ts`
 
 - [ ] **步骤 1：编写失败的模型测试**
 
-在 `packages/uniapp-optimizer-inspector/src/report.test.ts` 使用已有带 `main`/subpackage 节点的 fixture，新增：
+在 `packages/wechat-optimizer-inspector/src/report.test.ts` 使用已有带 `main`/subpackage 节点的 fixture，新增：
 
 ```ts
 expect(createVisualizationModel(reports).moduleIndexes.after).toMatchObject({
@@ -215,14 +215,14 @@ expect(createVisualizationModel(reports).moduleIndexes.after).toMatchObject({
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- report.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- report.test.ts
 ```
 
 预期：测试失败，报错 `Property 'moduleIndexes' does not exist`。
 
 - [ ] **步骤 3：扩展模型并复用 ModuleIndex**
 
-在 `packages/uniapp-optimizer-inspector/src/report.ts` 添加类型导入，并在模型中写入阶段索引：
+在 `packages/wechat-optimizer-inspector/src/report.ts` 添加类型导入，并在模型中写入阶段索引：
 
 ```ts
 import { createModuleIndex, type ModuleIndex } from './module-index'
@@ -268,7 +268,7 @@ export function createVisualizationModel(reports: OptimizerReports): Visualizati
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- report.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- report.test.ts
 ```
 
 预期：`report.test.ts` 全部通过，并且 `JSON.stringify(createVisualizationModel(reports))` 可执行。
@@ -276,13 +276,13 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- report.test.ts
 ## 任务 3：重构 Package Explorer 为三级树
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts:263-315`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts:465-735`
-- 测试：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts:263-315`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts:465-735`
+- 测试：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
 
 - [ ] **步骤 1：编写失败的 HTML 契约测试**
 
-在 `packages/uniapp-optimizer-inspector/src/visualize.test.ts` 增加：
+在 `packages/wechat-optimizer-inspector/src/visualize.test.ts` 增加：
 
 ```ts
 expect(html).toContain('tree-package-toggle')
@@ -297,7 +297,7 @@ expect(html).toContain('tree-group-children')
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- visualize.test.ts
 ```
 
 预期：测试失败，缺少上述 HTML 标记。
@@ -411,7 +411,7 @@ function selectModule(moduleId) {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- visualize.test.ts module-index.test.ts report.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- visualize.test.ts module-index.test.ts report.test.ts
 ```
 
 预期：三个测试文件全部通过。
@@ -419,9 +419,9 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- visualize.test.ts module-
 ## 任务 4：实现 InspectorModal 和 Modules 导航
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts:360-450`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts:640-735`
-- 测试：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts:360-450`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts:640-735`
+- 测试：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
 
 - [ ] **步骤 1：编写失败的弹窗 HTML 契约测试**
 
@@ -440,7 +440,7 @@ expect(html).toContain('modal-content-scroll')
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- visualize.test.ts
 ```
 
 预期：测试失败，缺少 `inspector-modal`。
@@ -486,7 +486,7 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- visualize.test.ts
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- visualize.test.ts
 ```
 
 预期：测试通过，且输出 HTML 中只有一个 `id="inspector-modal"`。
@@ -494,9 +494,9 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- visualize.test.ts
 ## 任务 5：实现 Relations Modal、Tab 与图谱边聚焦
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts:500-735`
-- 测试：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
-- 测试：`packages/uniapp-optimizer-inspector/src/module-index.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts:500-735`
+- 测试：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
+- 测试：`packages/wechat-optimizer-inspector/src/module-index.test.ts`
 
 - [ ] **步骤 1：编写失败的关系数据与 HTML 测试**
 
@@ -515,7 +515,7 @@ expect(html).toContain('focusedRelationKey')
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- module-index.test.ts visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- module-index.test.ts visualize.test.ts
 ```
 
 预期：HTML 测试失败，缺少关系 Tab 和关系 key 标记。
@@ -608,7 +608,7 @@ function isFocusedGraphLink(link, stage) {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- module-index.test.ts visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- module-index.test.ts visualize.test.ts
 ```
 
 预期：两份测试通过。
@@ -616,7 +616,7 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- module-index.test.ts visu
 ## 任务 6：完成真实报告回归验证
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
 - 不修改：`/Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni/`
 
 - [ ] **步骤 1：补充最终 HTML 契约断言**
@@ -652,7 +652,7 @@ pnpm build:inspector
 cd /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni
 pid=$(lsof -tiTCP:4173 -sTCP:LISTEN | head -1)
 if [ -n "$pid" ]; then kill "$pid"; fi
-npx --no-install zero-uni-inspect run --host 127.0.0.1 --port 4173
+npx --no-install wechat-inspector-legacy run --host 127.0.0.1 --port 4173
 ```
 
 预期：输出 `Visualization available at http://127.0.0.1:4173/`。

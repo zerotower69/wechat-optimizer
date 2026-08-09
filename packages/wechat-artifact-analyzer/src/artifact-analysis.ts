@@ -1,15 +1,15 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import type {
   WechatArtifactAnalysisOptions,
-  WechatArtifactFile,
   WechatArtifactAnalysisReport,
+  WechatArtifactFile,
   WechatPackageSummary,
 } from './types'
+import fs from 'node:fs'
+import path from 'node:path'
 import { inspectOfficialTools } from './official-tools'
 
 function collectFiles(rootDir: string, currentDir = rootDir): string[] {
-  return fs.readdirSync(currentDir, { withFileTypes: true }).flatMap(entry => {
+  return fs.readdirSync(currentDir, { withFileTypes: true }).flatMap((entry) => {
     const absolutePath = path.join(currentDir, entry.name)
     return entry.isDirectory() ? collectFiles(rootDir, absolutePath) : [absolutePath]
   })
@@ -17,9 +17,11 @@ function collectFiles(rootDir: string, currentDir = rootDir): string[] {
 
 function readSubpackageRoots(appJson: Record<string, unknown>): string[] {
   const entries = appJson.subpackages ?? appJson.subPackages
-  if (!Array.isArray(entries)) return []
-  return entries.flatMap(entry => {
-    if (!entry || typeof entry !== 'object') return []
+  if (!Array.isArray(entries))
+    return []
+  return entries.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object')
+      return []
     const root = (entry as Record<string, unknown>).root
     return typeof root === 'string' && root.length > 0 ? [root.replace(/^\/+|\/+$/g, '')] : []
   })

@@ -1,4 +1,4 @@
-# `@zero/uniapp-optimizer-inspector` MCP 测试规格
+# `@zero/wechat-optimizer-inspector` MCP 测试规格
 
 ## 1. 目标
 
@@ -7,7 +7,7 @@
 测试对象：
 
 ```text
-packages/uniapp-optimizer-inspector/src/mcp.ts
+packages/wechat-optimizer-inspector/src/mcp.ts
 ```
 
 核心入口：
@@ -26,7 +26,7 @@ startInspectorMcpServer(reportDir)
 `loadOptimizerReports(projectRoot)` 会从固定目录读取报告：
 
 ```text
-<projectRoot>/node_modules/.cache/zero-uniapp-optimizer
+<projectRoot>/node_modules/.cache/zero-wechat-optimizer
 ```
 
 因此 MCP 的 `reportDir` 参数语义固定为 **项目根目录**，而不是缓存目录本身。
@@ -46,7 +46,7 @@ path.join(<projectRoot>, 'dependency-graph.after.json')
 
 ```text
 <temporary-project>/
-└── node_modules/.cache/zero-uniapp-optimizer/
+└── node_modules/.cache/zero-wechat-optimizer/
     ├── dependency-graph.before.json
     ├── dependency-graph.plan.json
     ├── dependency-graph.after.json
@@ -186,7 +186,7 @@ expect(JSON.parse(result.content[0].text)).toEqual({
 
 ```ts
 const projectRoot = createReportFixture()
-const cacheDir = path.join(projectRoot, 'node_modules/.cache/zero-uniapp-optimizer')
+const cacheDir = path.join(projectRoot, 'node_modules/.cache/zero-wechat-optimizer')
 const rawAfter = fs.readFileSync(path.join(cacheDir, 'dependency-graph.after.json'), 'utf8')
 
 const resource = await client.readResource({
@@ -244,9 +244,9 @@ expect(readFixtureSnapshot(projectRoot)).toEqual(snapshotBeforeCalls)
 ## 9. 执行命令
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test
-pnpm --filter @zero/uniapp-optimizer-inspector test -- --coverage
-pnpm --filter @zero/uniapp-optimizer-inspector build
+pnpm --filter @zero/wechat-optimizer-inspector test
+pnpm --filter @zero/wechat-optimizer-inspector test -- --coverage
+pnpm --filter @zero/wechat-optimizer-inspector build
 ```
 
 如果当前 Vitest 配置未启用 coverage provider，先补充 package 开发依赖和配置；不得把覆盖率脚本伪装为已执行通过。

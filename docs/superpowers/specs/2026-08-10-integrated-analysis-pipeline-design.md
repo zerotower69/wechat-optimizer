@@ -267,7 +267,7 @@ type Measurement = 'official' | 'estimated'
 报告目录：
 
 ```text
-node_modules/.cache/zero-uniapp-optimizer/
+node_modules/.cache/zero-wechat-optimizer/
 ├── runs/<task-id>/
 │   ├── analysis-manifest.json
 │   ├── wechat-size.before.json
@@ -418,7 +418,7 @@ WebSocket 事件至少包括：
 
 ### 11.3 MCP Bridge 能力
 
-`@zero/uniapp-optimizer-mcp` 作为项目 Bridge 的协议适配层，不直接检测项目、执行构建、修改配置或读取另一套报告。Web 与 MCP 必须共享相同的 project revision、配置 schema、任务状态、缓存门禁和正式报告。
+`@zero/wechat-optimizer-mcp` 作为项目 Bridge 的协议适配层，不直接检测项目、执行构建、修改配置或读取另一套报告。Web 与 MCP 必须共享相同的 project revision、配置 schema、任务状态、缓存门禁和正式报告。
 
 MCP 默认只读。只有有效配置显式开启 `mcp.allowMutations` 时才暴露配置写入、分析启动和任务取消工具；Git 提交还需要单独开启 `mcp.allowGitMutations`。
 

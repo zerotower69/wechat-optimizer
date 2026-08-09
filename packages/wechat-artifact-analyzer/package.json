@@ -1,15 +1,17 @@
 {
   "name": "@zero/wechat-artifact-analyzer",
+  "type": "module",
   "version": "1.0.0",
   "description": "Read-only analysis for uni-app WeChat Mini Program build artifacts and optional official automation tools",
   "author": {
     "name": "zerotower",
     "email": "zerotower@163.com"
   },
-  "type": "module",
   "license": "MIT",
-  "bin": {
-    "zero-wechat-analyze": "dist/cli.mjs"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
+    "directory": "packages/wechat-artifact-analyzer"
   },
   "exports": {
     ".": {
@@ -18,10 +20,13 @@
       "require": "./dist/index.cjs"
     }
   },
+  "bin": {
+    "zero-wechat-analyze": "dist/cli.mjs"
+  },
   "files": [
     "LICENSE",
-    "dist",
-    "README.md"
+    "README.md",
+    "dist"
   ],
   "scripts": {
     "build": "tsdown src/index.ts src/cli.ts --format esm,cjs --dts",

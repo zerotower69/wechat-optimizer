@@ -14,18 +14,18 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| 修改：`packages/uniapp-optimizer-inspector/src/mcp.ts` | 统一项目根目录与缓存目录，暴露可测试的无副作用资源读取路径。 |
-| 修改：`packages/uniapp-optimizer-inspector/src/mcp.test.ts` | 构造真实 fixture，覆盖 M01–M24。 |
-| 修改：`packages/uniapp-optimizer-inspector/package.json` | 增加 coverage script 和 V8 coverage provider。 |
-| 创建：`packages/uniapp-optimizer-inspector/vitest.config.ts` | 限定测试文件、配置 V8 coverage 的 mcp.ts 阈值。 |
+| 修改：`packages/wechat-optimizer-inspector/src/mcp.ts` | 统一项目根目录与缓存目录，暴露可测试的无副作用资源读取路径。 |
+| 修改：`packages/wechat-optimizer-inspector/src/mcp.test.ts` | 构造真实 fixture，覆盖 M01–M24。 |
+| 修改：`packages/wechat-optimizer-inspector/package.json` | 增加 coverage script 和 V8 coverage provider。 |
+| 创建：`packages/wechat-optimizer-inspector/vitest.config.ts` | 限定测试文件、配置 V8 coverage 的 mcp.ts 阈值。 |
 
 本计划不包含 git commit 步骤：当前工作区尚有未跟踪初始化文件，且用户未请求提交。
 
 ### 任务 1：先锁定项目根目录到缓存目录的失败测试
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.ts`
 
 - [ ] **步骤 1：创建可复用报告 fixture helper**
 
@@ -35,7 +35,7 @@
 function createReportFixture() {
   const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-inspector-mcp-'))
   temporaryDirectories.push(projectRoot)
-  const cacheDir = path.join(projectRoot, 'node_modules/.cache/zero-uniapp-optimizer')
+  const cacheDir = path.join(projectRoot, 'node_modules/.cache/zero-wechat-optimizer')
   fs.mkdirSync(cacheDir, { recursive: true })
   fs.writeFileSync(path.join(cacheDir, 'dependency-graph.before.json'), JSON.stringify(beforeReport))
   fs.writeFileSync(path.join(cacheDir, 'dependency-graph.plan.json'), JSON.stringify(planReport))
@@ -70,7 +70,7 @@ it('resource_after_projectRootInput_readsTheFixedCacheReport', async () => {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/mcp.test.ts
 ```
 
 预期：FAIL，错误包含 `Report file not found`，路径错误地指向项目根目录。
@@ -98,7 +98,7 @@ const filePath = path.join(reportCacheDir(), filename)
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/mcp.test.ts
 ```
 
 预期：PASS；resource after 内容逐字节等于 fixture 文件。
@@ -106,7 +106,7 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
 ### 任务 2：覆盖工具的正常、边界和校验行为
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.test.ts`
 
 - [ ] **步骤 1：编写工具注册与默认图谱测试**
 
@@ -169,7 +169,7 @@ expect(invalidModuleId.isError).toBe(true)
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/mcp.test.ts
 ```
 
 预期：PASS；工具结果和 schema error 都通过真实 MCP Client 获得。
@@ -177,7 +177,7 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
 ### 任务 3：覆盖资源、Prompt 和只读边界
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.test.ts`
 
 - [ ] **步骤 1：编写 resources 与 summary 测试**
 
@@ -217,7 +217,7 @@ expect(readFixtureSnapshot(cacheDir)).toEqual(beforeSnapshot)
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/mcp.test.ts
 ```
 
 预期：PASS；任何 tool/resource/prompt 调用后 fixture 内容未变化。
@@ -225,9 +225,9 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
 ### 任务 4：隔离 stdio 启动并配置 coverage
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/package.json`
-- 创建：`packages/uniapp-optimizer-inspector/vitest.config.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/package.json`
+- 创建：`packages/wechat-optimizer-inspector/vitest.config.ts`
 
 - [ ] **步骤 1：编写 `startInspectorMcpServer` 失败测试**
 
@@ -256,7 +256,7 @@ it('startInspectorMcpServer_stdioTransport_connectsOnce', async () => {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/mcp.test.ts
 ```
 
 预期：FAIL，当前 mock 或 import 顺序尚未覆盖 stdio handler。
@@ -266,7 +266,7 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/mcp.test.ts
 将 `vi.mock()` 放在 `mcp.ts` import 前，并使用 `await import('./mcp')`。安装 coverage provider：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector add -D @vitest/coverage-v8
+pnpm --filter @zero/wechat-optimizer-inspector add -D @vitest/coverage-v8
 ```
 
 创建配置：
@@ -297,8 +297,8 @@ export default defineConfig({
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test:coverage
-pnpm --filter @zero/uniapp-optimizer-inspector build
+pnpm --filter @zero/wechat-optimizer-inspector test:coverage
+pnpm --filter @zero/wechat-optimizer-inspector build
 ```
 
 预期：退出码 `0`；`src/mcp.ts` 达到 lines ≥80、branches ≥75、functions =100。

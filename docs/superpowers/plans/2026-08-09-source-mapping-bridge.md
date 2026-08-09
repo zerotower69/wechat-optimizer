@@ -4,7 +4,7 @@
 
 **目标：** 在不阻塞 `psy-sdk-uni` 持续施工的前提下，将优化配置、源码映射、项目元数据、在线 Inspector、Bridge 和 MCP 能力拆分为可独立发布、可回退的本地/线上工具链。
 
-**架构：** 新增 `@zero/uniapp-optimizer-core` 作为纯能力层，复用现有 Optimizer options 名称并负责配置、报告、路径安全、源码映射和项目元数据。`@zero/uniapp-optimizer-bridge` 负责本地 HTTP + WebSocket、授权和编辑器打开；Inspector 作为线上 UI 客户端；MCP 作为独立适配器，默认直接调用 Core。`@zero/uniapp-optimizer` 在 `vite.config.*` 中只接受 `enabled` 和相对根目录的 `configFile`，新能力默认关闭。
+**架构：** 新增 `@zero/wechat-optimizer-core` 作为纯能力层，复用现有 Optimizer options 名称并负责配置、报告、路径安全、源码映射和项目元数据。`@zero/wechat-optimizer-bridge` 负责本地 HTTP + WebSocket、授权和编辑器打开；Inspector 作为线上 UI 客户端；MCP 作为独立适配器，默认直接调用 Core。`@zero/wechat-optimizer` 在 `vite.config.*` 中只接受 `enabled` 和相对根目录的 `configFile`，新能力默认关闭。
 
 **技术栈：** TypeScript、Node.js `node:http`、WebSocket 服务端库（Bridge 选定后锁定实现）、现有 Vite/uni-app、Vitest、`@modelcontextprotocol/sdk`、Chart.js、pnpm workspace。
 
@@ -14,59 +14,59 @@
 
 ### 创建
 
-- `packages/uniapp-optimizer-core/package.json`：Core 包元数据、exports、构建脚本。
-- `packages/uniapp-optimizer-core/tsconfig.json`：Core TypeScript 配置。
-- `packages/uniapp-optimizer-core/src/config.ts`：配置文件发现、动态加载、校验、脱敏和来源追踪。
-- `packages/uniapp-optimizer-core/src/project.ts`：主包、分包、`package.json`、包管理器和 `pages.json` 解析。
-- `packages/uniapp-optimizer-core/src/report.ts`：报告路径、阶段模型、摘要和体积对比。
-- `packages/uniapp-optimizer-core/src/source.ts`：节点源码映射、白名单、源码读取和编辑器命令。
-- `packages/uniapp-optimizer-core/src/diagnostics.ts`：统一诊断模型、去重和过滤。
-- `packages/uniapp-optimizer-core/src/index.ts`：Core 公共 API。
-- `packages/uniapp-optimizer-core/src/*.test.ts`：Core 单元测试。
-- `packages/uniapp-optimizer-bridge/package.json`：Bridge 包元数据和 `zero-uniapp-bridge` CLI。
-- `packages/uniapp-optimizer-bridge/tsconfig.json`：Bridge TypeScript 配置。
-- `packages/uniapp-optimizer-bridge/src/auth.ts`：授权码、Token、会话和撤销。
-- `packages/uniapp-optimizer-bridge/src/http.ts`：健康、项目、报告、源码、配置和诊断 HTTP API。
-- `packages/uniapp-optimizer-bridge/src/websocket.ts`：握手、请求响应、心跳、重连事件和报告变更事件。
-- `packages/uniapp-optimizer-bridge/src/server.ts`：HTTP/WS 服务生命周期、Origin/CORS 和 Core 装配。
-- `packages/uniapp-optimizer-bridge/src/cli.ts`：`zero-uniapp-bridge run` 参数解析和终端授权码输出。
-- `packages/uniapp-optimizer-bridge/src/*.test.ts`：Bridge API、授权和 WebSocket 集成测试。
-- `packages/uniapp-optimizer-mcp/package.json`：独立 MCP 包元数据和 CLI。
-- `packages/uniapp-optimizer-mcp/tsconfig.json`：MCP TypeScript 配置。
-- `packages/uniapp-optimizer-mcp/src/server.ts`：现有 MCP 工具迁移和新工具注册。
-- `packages/uniapp-optimizer-mcp/src/resources.ts`：报告、项目、配置、诊断和包 Resource。
-- `packages/uniapp-optimizer-mcp/src/prompts.ts`：扩展 `diagnose_subpackage_optimization`。
-- `packages/uniapp-optimizer-mcp/src/cli.ts`：默认直接调用 Core 的 stdio MCP CLI。
-- `packages/uniapp-optimizer-mcp/src/*.test.ts`：MCP 工具、Resource、Prompt 和标注测试。
-- `packages/uniapp-optimizer-inspector/src/bridge-client.ts`：在线 UI 的 HTTP/WS Bridge 客户端、Token 和自动重连。
-- `packages/uniapp-optimizer-inspector/src/router.ts`：`/`、`/analysis`、`/error` 路由和连接状态跳转。
-- `packages/uniapp-optimizer-inspector/src/home.ts`：主页统计总览渲染。
-- `packages/uniapp-optimizer-inspector/src/analysis.ts`：图谱分析页和按需数据加载。
-- `packages/uniapp-optimizer-inspector/src/error.ts`：结构化连接错误页、重试和诊断复制。
-- `packages/uniapp-optimizer-inspector/src/router.test.ts`：路由跳转和错误状态测试。
-- `packages/uniapp-optimizer-inspector/src/source-modal.ts`：源码查看弹窗、授权引导和编辑器打开交互。
-- `packages/uniapp-optimizer-inspector/src/remote-app.ts`：线上 UI 初始化、地址连接、能力降级和实时刷新。
-- `packages/uniapp-optimizer-inspector/src/*.test.ts`：客户端协议和 UI 状态单测。
+- `packages/wechat-optimizer-core/package.json`：Core 包元数据、exports、构建脚本。
+- `packages/wechat-optimizer-core/tsconfig.json`：Core TypeScript 配置。
+- `packages/wechat-optimizer-core/src/config.ts`：配置文件发现、动态加载、校验、脱敏和来源追踪。
+- `packages/wechat-optimizer-core/src/project.ts`：主包、分包、`package.json`、包管理器和 `pages.json` 解析。
+- `packages/wechat-optimizer-core/src/report.ts`：报告路径、阶段模型、摘要和体积对比。
+- `packages/wechat-optimizer-core/src/source.ts`：节点源码映射、白名单、源码读取和编辑器命令。
+- `packages/wechat-optimizer-core/src/diagnostics.ts`：统一诊断模型、去重和过滤。
+- `packages/wechat-optimizer-core/src/index.ts`：Core 公共 API。
+- `packages/wechat-optimizer-core/src/*.test.ts`：Core 单元测试。
+- `packages/wechat-optimizer-bridge/package.json`：Bridge 包元数据和 `wechat-inspector` CLI。
+- `packages/wechat-optimizer-bridge/tsconfig.json`：Bridge TypeScript 配置。
+- `packages/wechat-optimizer-bridge/src/auth.ts`：授权码、Token、会话和撤销。
+- `packages/wechat-optimizer-bridge/src/http.ts`：健康、项目、报告、源码、配置和诊断 HTTP API。
+- `packages/wechat-optimizer-bridge/src/websocket.ts`：握手、请求响应、心跳、重连事件和报告变更事件。
+- `packages/wechat-optimizer-bridge/src/server.ts`：HTTP/WS 服务生命周期、Origin/CORS 和 Core 装配。
+- `packages/wechat-optimizer-bridge/src/cli.ts`：`wechat-inspector run` 参数解析和终端授权码输出。
+- `packages/wechat-optimizer-bridge/src/*.test.ts`：Bridge API、授权和 WebSocket 集成测试。
+- `packages/wechat-optimizer-mcp/package.json`：独立 MCP 包元数据和 CLI。
+- `packages/wechat-optimizer-mcp/tsconfig.json`：MCP TypeScript 配置。
+- `packages/wechat-optimizer-mcp/src/server.ts`：现有 MCP 工具迁移和新工具注册。
+- `packages/wechat-optimizer-mcp/src/resources.ts`：报告、项目、配置、诊断和包 Resource。
+- `packages/wechat-optimizer-mcp/src/prompts.ts`：扩展 `diagnose_subpackage_optimization`。
+- `packages/wechat-optimizer-mcp/src/cli.ts`：默认直接调用 Core 的 stdio MCP CLI。
+- `packages/wechat-optimizer-mcp/src/*.test.ts`：MCP 工具、Resource、Prompt 和标注测试。
+- `packages/wechat-optimizer-inspector/src/bridge-client.ts`：在线 UI 的 HTTP/WS Bridge 客户端、Token 和自动重连。
+- `packages/wechat-optimizer-inspector/src/router.ts`：`/`、`/analysis`、`/error` 路由和连接状态跳转。
+- `packages/wechat-optimizer-inspector/src/home.ts`：主页统计总览渲染。
+- `packages/wechat-optimizer-inspector/src/analysis.ts`：图谱分析页和按需数据加载。
+- `packages/wechat-optimizer-inspector/src/error.ts`：结构化连接错误页、重试和诊断复制。
+- `packages/wechat-optimizer-inspector/src/router.test.ts`：路由跳转和错误状态测试。
+- `packages/wechat-optimizer-inspector/src/source-modal.ts`：源码查看弹窗、授权引导和编辑器打开交互。
+- `packages/wechat-optimizer-inspector/src/remote-app.ts`：线上 UI 初始化、地址连接、能力降级和实时刷新。
+- `packages/wechat-optimizer-inspector/src/*.test.ts`：客户端协议和 UI 状态单测。
 - `docs/superpowers/specs/2026-08-09-source-mapping-bridge-design.md`：已确认设计规格，作为实现依据。
-- `packages/uniapp-optimizer-core/README.md`：Core API 和安全边界。
-- `packages/uniapp-optimizer-bridge/README.md`：Bridge 启动、授权、HTTP/WS API 和线上 UI 连接。
-- `packages/uniapp-optimizer-mcp/README.md`：MCP 工具、Resource、Prompt 和本地使用。
-- `packages/uniapp-optimizer-inspector/README.md`：线上 UI、Bridge 地址配置和离线降级。
+- `packages/wechat-optimizer-core/README.md`：Core API 和安全边界。
+- `packages/wechat-optimizer-bridge/README.md`：Bridge 启动、授权、HTTP/WS API 和线上 UI 连接。
+- `packages/wechat-optimizer-mcp/README.md`：MCP 工具、Resource、Prompt 和本地使用。
+- `packages/wechat-optimizer-inspector/README.md`：线上 UI、Bridge 地址配置和离线降级。
 
 ### 修改
 
 - `pnpm-workspace.yaml`：纳入新包路径。
 - `package.json`：增加 Core、Bridge、MCP 构建/测试/typecheck/pack 命令。
 - `tsconfig.base.json`：统一新包编译边界。
-- `packages/uniapp-optimizer/src/index.ts`：读取插件级 `enabled/configFile`，从 Core 加载 `inspector.config.*`；拒绝旧业务 options 直传。
-- `packages/uniapp-optimizer/src/type.d.ts`：导出插件级控制类型，复用已有 `OptimizerOptions`。
-- `packages/uniapp-optimizer/src/public-api.test.ts`：测试新入口、严格 options 拒绝和默认关闭行为。
-- `packages/uniapp-optimizer-inspector/src/report.ts`：改为复用 Core 报告模型。
-- `packages/uniapp-optimizer-inspector/src/mcp.ts`：移除 MCP 运行时，保留迁移兼容导出或明确迁移提示。
-- `packages/uniapp-optimizer-inspector/src/server.ts`：保留静态 HTML 兼容命令，不再承担本地源码 Bridge。
-- `packages/uniapp-optimizer-inspector/src/cli.ts`：保留 `zero-uni-inspect run` 兼容路径并提示新 Bridge/UI 方案。
-- `packages/uniapp-optimizer-inspector/src/index.ts`：导出线上 UI 与 Bridge Client 所需公共类型。
-- `packages/uniapp-optimizer-inspector/src/visualize.ts`：节点详情增加源码入口、包版本和授权状态，不在 UI 直接读取文件。
+- `packages/wechat-optimizer/src/index.ts`：读取插件级 `enabled/configFile`，从 Core 加载 `inspector.config.*`；拒绝旧业务 options 直传。
+- `packages/wechat-optimizer/src/type.d.ts`：导出插件级控制类型，复用已有 `OptimizerOptions`。
+- `packages/wechat-optimizer/src/public-api.test.ts`：测试新入口、严格 options 拒绝和默认关闭行为。
+- `packages/wechat-optimizer-inspector/src/report.ts`：改为复用 Core 报告模型。
+- `packages/wechat-optimizer-inspector/src/mcp.ts`：移除 MCP 运行时，保留迁移兼容导出或明确迁移提示。
+- `packages/wechat-optimizer-inspector/src/server.ts`：保留静态 HTML 兼容命令，不再承担本地源码 Bridge。
+- `packages/wechat-optimizer-inspector/src/cli.ts`：保留 `wechat-inspector-legacy run` 兼容路径并提示新 Bridge/UI 方案。
+- `packages/wechat-optimizer-inspector/src/index.ts`：导出线上 UI 与 Bridge Client 所需公共类型。
+- `packages/wechat-optimizer-inspector/src/visualize.ts`：节点详情增加源码入口、包版本和授权状态，不在 UI 直接读取文件。
 - `scripts/link-app.mjs`：支持链接新包但不覆盖小程序现有业务配置。
 - `scripts/unlink-app.mjs`：支持恢复包管理器安装状态。
 - `README.md`：增加非阻塞迁移和本地 tarball 回退说明。
@@ -76,14 +76,14 @@
 ### 任务 1：锁定 workspace 包边界
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-core/package.json`
-- 创建：`packages/uniapp-optimizer-core/tsconfig.json`
-- 创建：`packages/uniapp-optimizer-core/src/index.ts`
-- 创建：`packages/uniapp-optimizer-core/src/index.test.ts`
-- 创建：`packages/uniapp-optimizer-bridge/package.json`
-- 创建：`packages/uniapp-optimizer-bridge/tsconfig.json`
-- 创建：`packages/uniapp-optimizer-mcp/package.json`
-- 创建：`packages/uniapp-optimizer-mcp/tsconfig.json`
+- 创建：`packages/wechat-optimizer-core/package.json`
+- 创建：`packages/wechat-optimizer-core/tsconfig.json`
+- 创建：`packages/wechat-optimizer-core/src/index.ts`
+- 创建：`packages/wechat-optimizer-core/src/index.test.ts`
+- 创建：`packages/wechat-optimizer-bridge/package.json`
+- 创建：`packages/wechat-optimizer-bridge/tsconfig.json`
+- 创建：`packages/wechat-optimizer-mcp/package.json`
+- 创建：`packages/wechat-optimizer-mcp/tsconfig.json`
 - 修改：`pnpm-workspace.yaml`
 - 修改：`package.json`
 
@@ -96,9 +96,9 @@ import fs from 'node:fs'
 
 test('workspace declares core, bridge, and mcp packages', () => {
   for (const packageName of [
-    'packages/uniapp-optimizer-core/package.json',
-    'packages/uniapp-optimizer-bridge/package.json',
-    'packages/uniapp-optimizer-mcp/package.json',
+    'packages/wechat-optimizer-core/package.json',
+    'packages/wechat-optimizer-bridge/package.json',
+    'packages/wechat-optimizer-mcp/package.json',
   ]) {
     assert.equal(fs.existsSync(packageName), true, packageName)
   }
@@ -124,7 +124,7 @@ test('workspace declares core, bridge, and mcp packages', () => {
 }
 ```
 
-包名分别为 `@zero/uniapp-optimizer-core`、`@zero/uniapp-optimizer-bridge`、`@zero/uniapp-optimizer-mcp`，并将 `packages/*` 保持为唯一 workspace pattern。
+包名分别为 `@zero/wechat-optimizer-core`、`@zero/wechat-optimizer-bridge`、`@zero/wechat-optimizer-mcp`，并将 `packages/*` 保持为唯一 workspace pattern。
 
 - [ ] **步骤 4：运行测试确认通过**
 
@@ -135,19 +135,19 @@ test('workspace declares core, bridge, and mcp packages', () => {
 - [ ] **步骤 5：Commit**
 
 ```bash
-git add pnpm-workspace.yaml package.json packages/uniapp-optimizer-core packages/uniapp-optimizer-bridge packages/uniapp-optimizer-mcp scripts/workspace-package-boundaries.test.mjs
+git add pnpm-workspace.yaml package.json packages/wechat-optimizer-core packages/wechat-optimizer-bridge packages/wechat-optimizer-mcp scripts/workspace-package-boundaries.test.mjs
 git commit -m "chore: establish optimizer package boundaries"
 ```
 
 ### 任务 2：实现 Core 配置加载与严格插件控制
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-core/src/config.ts`
-- 创建：`packages/uniapp-optimizer-core/src/config.test.ts`
-- 修改：`packages/uniapp-optimizer-core/src/index.ts`
-- 修改：`packages/uniapp-optimizer/src/type.d.ts`
-- 修改：`packages/uniapp-optimizer/src/index.ts`
-- 修改：`packages/uniapp-optimizer/src/public-api.test.ts`
+- 创建：`packages/wechat-optimizer-core/src/config.ts`
+- 创建：`packages/wechat-optimizer-core/src/config.test.ts`
+- 修改：`packages/wechat-optimizer-core/src/index.ts`
+- 修改：`packages/wechat-optimizer/src/type.d.ts`
+- 修改：`packages/wechat-optimizer/src/index.ts`
+- 修改：`packages/wechat-optimizer/src/public-api.test.ts`
 
 - [ ] **步骤 1：编写失败测试**
 
@@ -169,7 +169,7 @@ it('does not execute optimization when enabled is false', () => {
 
 - [ ] **步骤 2：运行测试验证失败**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-core test -- config.test.ts && pnpm --filter @zero/uniapp-optimizer test -- public-api.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-core test -- config.test.ts && pnpm --filter @zero/wechat-optimizer test -- public-api.test.ts`
 
 预期：FAIL，缺少配置加载器和严格控制逻辑。
 
@@ -198,28 +198,28 @@ interface OptimizationControlOptions {
 
 - [ ] **步骤 5：运行测试确认通过**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-core test -- config.test.ts && pnpm --filter @zero/uniapp-optimizer test -- public-api.test.ts && pnpm typecheck:optimizer`
+运行：`pnpm --filter @zero/wechat-optimizer-core test -- config.test.ts && pnpm --filter @zero/wechat-optimizer test -- public-api.test.ts && pnpm typecheck:optimizer`
 
 预期：相关测试 PASS，类型检查 PASS。
 
 - [ ] **步骤 6：Commit**
 
 ```bash
-git add packages/uniapp-optimizer-core/src/config.ts packages/uniapp-optimizer-core/src/config.test.ts packages/uniapp-optimizer/src/type.d.ts packages/uniapp-optimizer/src/index.ts packages/uniapp-optimizer/src/public-api.test.ts
+git add packages/wechat-optimizer-core/src/config.ts packages/wechat-optimizer-core/src/config.test.ts packages/wechat-optimizer/src/type.d.ts packages/wechat-optimizer/src/index.ts packages/wechat-optimizer/src/public-api.test.ts
 git commit -m "feat: load optimizer options from inspector config"
 ```
 
 ### 任务 3：抽取 Core 项目、报告和诊断模型
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-core/src/project.ts`
-- 创建：`packages/uniapp-optimizer-core/src/report.ts`
-- 创建：`packages/uniapp-optimizer-core/src/diagnostics.ts`
-- 创建：`packages/uniapp-optimizer-core/src/project.test.ts`
-- 创建：`packages/uniapp-optimizer-core/src/report.test.ts`
-- 创建：`packages/uniapp-optimizer-core/src/diagnostics.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/report.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/report.test.ts`
+- 创建：`packages/wechat-optimizer-core/src/project.ts`
+- 创建：`packages/wechat-optimizer-core/src/report.ts`
+- 创建：`packages/wechat-optimizer-core/src/diagnostics.ts`
+- 创建：`packages/wechat-optimizer-core/src/project.test.ts`
+- 创建：`packages/wechat-optimizer-core/src/report.test.ts`
+- 创建：`packages/wechat-optimizer-core/src/diagnostics.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/report.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/report.test.ts`
 
 - [ ] **步骤 1：先写 metadata、report、diagnostics 失败测试**
 
@@ -244,7 +244,7 @@ it('keeps unresolved virtual modules as warnings', () => {
 
 - [ ] **步骤 2：运行测试验证失败**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-core test -- project.test.ts report.test.ts diagnostics.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-core test -- project.test.ts report.test.ts diagnostics.test.ts`
 
 预期：FAIL，Core 尚未提供项目、报告和诊断服务。
 
@@ -266,25 +266,25 @@ it('keeps unresolved virtual modules as warnings', () => {
 
 - [ ] **步骤 7：运行测试确认通过**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-core test && pnpm --filter @zero/uniapp-optimizer-inspector test -- report.test.ts && pnpm typecheck`
+运行：`pnpm --filter @zero/wechat-optimizer-core test && pnpm --filter @zero/wechat-optimizer-inspector test -- report.test.ts && pnpm typecheck`
 
 预期：所有 Core/report 测试 PASS，类型检查 PASS。
 
 - [ ] **步骤 8：Commit**
 
 ```bash
-git add packages/uniapp-optimizer-core packages/uniapp-optimizer-inspector/src/report.ts packages/uniapp-optimizer-inspector/src/report.test.ts
+git add packages/wechat-optimizer-core packages/wechat-optimizer-inspector/src/report.ts packages/wechat-optimizer-inspector/src/report.test.ts
 git commit -m "refactor: centralize project report and diagnostics core"
 ```
 
 ### 任务 4：实现 Core 源码映射与项目安全边界
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-core/src/source.ts`
-- 创建：`packages/uniapp-optimizer-core/src/source.test.ts`
-- 修改：`packages/uniapp-optimizer-core/src/index.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/module-index.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/module-index.test.ts`
+- 创建：`packages/wechat-optimizer-core/src/source.ts`
+- 创建：`packages/wechat-optimizer-core/src/source.test.ts`
+- 修改：`packages/wechat-optimizer-core/src/index.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/module-index.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/module-index.test.ts`
 
 - [ ] **步骤 1：编写失败测试**
 
@@ -307,7 +307,7 @@ it('reads a bounded line range', () => {
 
 - [ ] **步骤 2：运行测试验证失败**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-core test -- source.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-core test -- source.test.ts`
 
 预期：FAIL，缺少映射、白名单和读取能力。
 
@@ -325,26 +325,26 @@ it('reads a bounded line range', () => {
 
 - [ ] **步骤 6：运行测试确认通过**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-core test -- source.test.ts && pnpm --filter @zero/uniapp-optimizer-inspector test -- module-index.test.ts && pnpm typecheck`
+运行：`pnpm --filter @zero/wechat-optimizer-core test -- source.test.ts && pnpm --filter @zero/wechat-optimizer-inspector test -- module-index.test.ts && pnpm typecheck`
 
 预期：PASS。
 
 - [ ] **步骤 7：Commit**
 
 ```bash
-git add packages/uniapp-optimizer-core/src/source.ts packages/uniapp-optimizer-core/src/source.test.ts packages/uniapp-optimizer-inspector/src/module-index.ts packages/uniapp-optimizer-inspector/src/module-index.test.ts
+git add packages/wechat-optimizer-core/src/source.ts packages/wechat-optimizer-core/src/source.test.ts packages/wechat-optimizer-inspector/src/module-index.ts packages/wechat-optimizer-inspector/src/module-index.test.ts
 git commit -m "feat: add secure source location mapping"
 ```
 
 ### 任务 5：实现 Bridge 授权、HTTP API 和 CORS
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-bridge/src/auth.ts`
-- 创建：`packages/uniapp-optimizer-bridge/src/http.ts`
-- 创建：`packages/uniapp-optimizer-bridge/src/server.ts`
-- 创建：`packages/uniapp-optimizer-bridge/src/auth.test.ts`
-- 创建：`packages/uniapp-optimizer-bridge/src/http.test.ts`
-- 创建：`packages/uniapp-optimizer-bridge/src/server.test.ts`
+- 创建：`packages/wechat-optimizer-bridge/src/auth.ts`
+- 创建：`packages/wechat-optimizer-bridge/src/http.ts`
+- 创建：`packages/wechat-optimizer-bridge/src/server.ts`
+- 创建：`packages/wechat-optimizer-bridge/src/auth.test.ts`
+- 创建：`packages/wechat-optimizer-bridge/src/http.test.ts`
+- 创建：`packages/wechat-optimizer-bridge/src/server.test.ts`
 
 - [ ] **步骤 1：编写授权和 API 失败测试**
 
@@ -369,7 +369,7 @@ it('rejects a non-whitelisted Origin', async () => {
 
 - [ ] **步骤 2：运行测试验证失败**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-bridge test -- auth.test.ts http.test.ts server.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-bridge test -- auth.test.ts http.test.ts server.test.ts`
 
 预期：FAIL，Bridge 包和 HTTP API 尚未实现。
 
@@ -387,24 +387,24 @@ HTTP 使用 `Authorization: Bearer`；`allowedOrigins` 命中才返回 CORS；�
 
 - [ ] **步骤 6：运行测试确认通过**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-bridge test && pnpm typecheck`
+运行：`pnpm --filter @zero/wechat-optimizer-bridge test && pnpm typecheck`
 
 预期：Bridge 测试 PASS，类型检查 PASS。
 
 - [ ] **步骤 7：Commit**
 
 ```bash
-git add packages/uniapp-optimizer-bridge
+git add packages/wechat-optimizer-bridge
 git commit -m "feat: add authorized optimizer bridge http api"
 ```
 
 ### 任务 6：实现 Bridge WebSocket、心跳和实时事件
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-bridge/src/websocket.ts`
-- 创建：`packages/uniapp-optimizer-bridge/src/websocket.test.ts`
-- 修改：`packages/uniapp-optimizer-bridge/src/server.ts`
-- 修改：`packages/uniapp-optimizer-bridge/src/server.test.ts`
+- 创建：`packages/wechat-optimizer-bridge/src/websocket.ts`
+- 创建：`packages/wechat-optimizer-bridge/src/websocket.test.ts`
+- 修改：`packages/wechat-optimizer-bridge/src/server.ts`
+- 修改：`packages/wechat-optimizer-bridge/src/server.test.ts`
 
 - [ ] **步骤 1：编写失败测试**
 
@@ -425,7 +425,7 @@ it('closes an inactive socket after configured timeout', async () => {
 
 - [ ] **步骤 2：运行测试验证失败**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-bridge test -- websocket.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-bridge test -- websocket.test.ts`
 
 预期：FAIL，缺少 WS 握手和心跳实现。
 
@@ -443,33 +443,33 @@ it('closes an inactive socket after configured timeout', async () => {
 
 - [ ] **步骤 6：运行测试确认通过**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-bridge test -- websocket.test.ts server.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-bridge test -- websocket.test.ts server.test.ts`
 
 预期：PASS。
 
 - [ ] **步骤 7：Commit**
 
 ```bash
-git add packages/uniapp-optimizer-bridge/src/websocket.ts packages/uniapp-optimizer-bridge/src/websocket.test.ts packages/uniapp-optimizer-bridge/src/server.ts packages/uniapp-optimizer-bridge/src/server.test.ts
+git add packages/wechat-optimizer-bridge/src/websocket.ts packages/wechat-optimizer-bridge/src/websocket.test.ts packages/wechat-optimizer-bridge/src/server.ts packages/wechat-optimizer-bridge/src/server.test.ts
 git commit -m "feat: add bridge websocket heartbeat and events"
 ```
 
 ### 任务 7：将 Inspector 改为带路由的线上 UI Bridge Client
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-inspector/src/bridge-client.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/router.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/home.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/analysis.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/error.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/source-modal.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/remote-app.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/bridge-client.test.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/router.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/server.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/cli.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/bridge-client.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/router.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/home.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/analysis.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/error.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/source-modal.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/remote-app.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/bridge-client.test.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/router.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/server.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/cli.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
 
 - [ ] **步骤 1：编写失败测试**
 
@@ -489,7 +489,7 @@ it('reconnects with the configured delays after websocket close', async () => {
 
 - [ ] **步骤 2：运行测试验证失败**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-inspector test -- bridge-client.test.ts visualize.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-inspector test -- bridge-client.test.ts visualize.test.ts`
 
 预期：FAIL，Inspector 尚无 Bridge Client 和源码弹窗。
 
@@ -515,7 +515,7 @@ it('opens analysis only after the project manifest is available', () => {
 
 - [ ] **步骤 5：运行路由测试确认失败**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-inspector test -- router.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-inspector test -- router.test.ts`
 
 预期：FAIL，尚无路由状态机和三页入口。
 
@@ -547,31 +547,31 @@ health、协议协商、授权和 WebSocket 失败时进入 `/error`；重试成
 
 - [ ] **步骤 11：保留兼容静态命令**
 
-保留 `zero-uni-inspect run` 生成静态报告的能力，增加迁移提示；不在该命令中引入项目源码权限。
+保留 `wechat-inspector-legacy run` 生成静态报告的能力，增加迁移提示；不在该命令中引入项目源码权限。
 
 - [ ] **步骤 12：运行测试确认通过**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-inspector test && pnpm typecheck:inspector && pnpm build:inspector`
+运行：`pnpm --filter @zero/wechat-optimizer-inspector test && pnpm typecheck:inspector && pnpm build:inspector`
 
 预期：现有图表、弹窗、导出测试、路由测试和新增 Bridge Client 测试全部 PASS。
 
 - [ ] **步骤 13：Commit**
 
 ```bash
-git add packages/uniapp-optimizer-inspector
+git add packages/wechat-optimizer-inspector
 git commit -m "feat: connect inspector ui to local bridge"
 ```
 
 ### 任务 8：拆分并扩展 MCP 包
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-mcp/src/server.ts`
-- 创建：`packages/uniapp-optimizer-mcp/src/resources.ts`
-- 创建：`packages/uniapp-optimizer-mcp/src/prompts.ts`
-- 创建：`packages/uniapp-optimizer-mcp/src/cli.ts`
-- 创建：`packages/uniapp-optimizer-mcp/src/mcp.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.test.ts`
+- 创建：`packages/wechat-optimizer-mcp/src/server.ts`
+- 创建：`packages/wechat-optimizer-mcp/src/resources.ts`
+- 创建：`packages/wechat-optimizer-mcp/src/prompts.ts`
+- 创建：`packages/wechat-optimizer-mcp/src/cli.ts`
+- 创建：`packages/wechat-optimizer-mcp/src/mcp.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.test.ts`
 
 - [ ] **步骤 1：编写失败测试**
 
@@ -604,7 +604,7 @@ it('retains the existing graph and comparison tools', async () => {
 
 - [ ] **步骤 2：运行测试验证失败**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-inspector test -- mcp.test.ts && pnpm --filter @zero/uniapp-optimizer-mcp test -- mcp.test.ts`
+运行：`pnpm --filter @zero/wechat-optimizer-inspector test -- mcp.test.ts && pnpm --filter @zero/wechat-optimizer-mcp test -- mcp.test.ts`
 
 预期：新 MCP 包测试失败，现有 Inspector 测试尚未完成迁移。
 
@@ -626,14 +626,14 @@ MCP CLI 使用当前工作目录作为 project root，直接装配 Core；不自
 
 - [ ] **步骤 7：运行测试确认通过**
 
-运行：`pnpm --filter @zero/uniapp-optimizer-mcp test && pnpm --filter @zero/uniapp-optimizer-inspector test -- mcp.test.ts && pnpm typecheck`
+运行：`pnpm --filter @zero/wechat-optimizer-mcp test && pnpm --filter @zero/wechat-optimizer-inspector test -- mcp.test.ts && pnpm typecheck`
 
 预期：MCP 工具、Resource、Prompt 和兼容测试 PASS。
 
 - [ ] **步骤 8：Commit**
 
 ```bash
-git add packages/uniapp-optimizer-mcp packages/uniapp-optimizer-inspector/src/mcp.ts packages/uniapp-optimizer-inspector/src/mcp.test.ts
+git add packages/wechat-optimizer-mcp packages/wechat-optimizer-inspector/src/mcp.ts packages/wechat-optimizer-inspector/src/mcp.test.ts
 git commit -m "feat: split and extend optimizer mcp package"
 ```
 
@@ -653,8 +653,8 @@ git commit -m "feat: split and extend optimizer mcp package"
 ```js
 test('backup manifest contains package tarballs and versions', async () => {
   const result = await runBackupScript({ projectRoot: fixtureProject })
-  assert.equal(result.packages['@zero/uniapp-optimizer'].version, '1.0.0')
-  assert.ok(result.packages['@zero/uniapp-optimizer'].tarball.endsWith('.tgz'))
+  assert.equal(result.packages['@zero/wechat-optimizer'].version, '1.0.0')
+  assert.ok(result.packages['@zero/wechat-optimizer'].tarball.endsWith('.tgz'))
 })
 
 test('disabled optimizer control does not add business options to vite config', () => {
@@ -708,7 +708,7 @@ git commit -m "chore: add non-blocking local package backup flow"
 **文件：**
 - 不新增业务代码文件。
 - 测试产物：`/Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni/dist/`。
-- 报告目录：`/Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni/node_modules/.cache/zero-uniapp-optimizer/`。
+- 报告目录：`/Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni/node_modules/.cache/zero-wechat-optimizer/`。
 
 - [ ] **步骤 1：验证关闭路径**
 
@@ -724,7 +724,7 @@ git commit -m "chore: add non-blocking local package backup flow"
 
 - [ ] **步骤 3：使用 tarball 切换候选包**
 
-运行：`pnpm add --save-dev ./vendor/zero-uniapp-local-packages/<timestamp>/zero-uniapp-optimizer-1.0.0.tgz ./vendor/zero-uniapp-local-packages/<timestamp>/zero-uniapp-optimizer-inspector-1.0.0.tgz`
+运行：`pnpm add --save-dev ./vendor/zero-uniapp-local-packages/<timestamp>/zero-wechat-optimizer-1.0.0.tgz ./vendor/zero-uniapp-local-packages/<timestamp>/zero-wechat-optimizer-inspector-1.0.0.tgz`
 
 预期：只改变包来源，不修改业务代码。
 
@@ -736,7 +736,7 @@ git commit -m "chore: add non-blocking local package backup flow"
 
 - [ ] **步骤 5：启动 Bridge 和在线 UI**
 
-运行：`npx zero-uniapp-bridge run --project-root /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni --host 127.0.0.1 --port 4173`
+运行：`npx wechat-inspector run --project-root /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni --host 127.0.0.1 --port 4173`
 
 在在线 UI 输入 Bridge 地址，使用终端授权码连接，验证 manifest、配置、阶段图、策略、诊断和源码弹窗。
 

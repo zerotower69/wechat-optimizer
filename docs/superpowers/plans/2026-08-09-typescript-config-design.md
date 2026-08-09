@@ -22,8 +22,8 @@
 ### 任务 2：创建子包 TypeScript 配置
 
 **文件：**
-- 创建：`packages/uniapp-optimizer/tsconfig.json`
-- 创建：`packages/uniapp-optimizer-inspector/tsconfig.json`
+- 创建：`packages/wechat-optimizer/tsconfig.json`
+- 创建：`packages/wechat-optimizer-inspector/tsconfig.json`
 - 创建：`packages/wechat-artifact-analyzer/tsconfig.json`
 
 - [ ] 三个子包继承根共享配置，启用 `composite: true` 和 `emitDeclarationOnly: true`，并只包含各自 `src` 源码。

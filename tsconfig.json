@@ -1,11 +1,12 @@
 {
-  "files": [],
   "references": [
-    { "path": "./packages/uniapp-optimizer-core" },
-    { "path": "./packages/uniapp-optimizer" },
-    { "path": "./packages/uniapp-optimizer-inspector" },
+    { "path": "./packages/wechat-optimizer-core" },
+    { "path": "./packages/wechat-optimizer" },
+    { "path": "./packages/wechat-optimizer-inspector" },
     { "path": "./packages/wechat-artifact-analyzer" },
-    { "path": "./packages/uniapp-optimizer-bridge" },
-    { "path": "./packages/uniapp-optimizer-mcp" }
-  ]
+    { "path": "./packages/wechat-optimizer-bridge" },
+    { "path": "./packages/wechat-optimizer-mcp" },
+    { "path": "./packages/wechat-optimizer-inspector-web" }
+  ],
+  "files": []
 }

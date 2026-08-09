@@ -2,7 +2,7 @@
 
 > **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用复选框（`- [ ]`）语法来跟踪进度。
 
-**目标：** 在 `@zero/uniapp-optimizer-inspector` 中交付按需加载的 Chart.js 包体积柱状图与环形图，以及可全屏、可导出的 SVG 依赖图。
+**目标：** 在 `@zero/wechat-optimizer-inspector` 中交付按需加载的 Chart.js 包体积柱状图与环形图，以及可全屏、可导出的 SVG 依赖图。
 
 **架构：** 保持 `report.ts` 作为唯一报告读取层；新增纯数据转换模块供图表使用。Chart.js 通过独立浏览器 IIFE 资源按需加载，显式注册所需控制器和元素；依赖图继续由 SVG 负责布局、缩放与导出。`visualize.ts` 只组装 HTML 壳、状态与资源加载，不重新计算报告数据。
 
@@ -14,25 +14,25 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| 修改：`packages/uniapp-optimizer-inspector/package.json` | 增加 Chart.js、浏览器资源构建和图表测试命令。 |
-| 创建：`packages/uniapp-optimizer-inspector/tsdown.config.ts` | 分开构建 Node library/CLI 与浏览器图表 IIFE，并将 Chart.js 打进浏览器资源。 |
-| 创建：`packages/uniapp-optimizer-inspector/src/chart-data.ts` | 将 `PackageSizeComparison` 转为柱状图、环形图的纯数据与颜色状态。 |
-| 测试：`packages/uniapp-optimizer-inspector/src/chart-data.test.ts` | 断言阈值、颜色、精确体积和占比计算。 |
-| 创建：`packages/uniapp-optimizer-inspector/src/chart-runtime.ts` | 显式注册 Chart.js 所需模块，在浏览器中挂载/更新/销毁两张图表。 |
-| 创建：`packages/uniapp-optimizer-inspector/src/chart-runtime.test.ts` | mock Chart.js 模块，断言只注册所需组件与销毁语义。 |
-| 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts` | 输出图表容器、tooltip 文案、动态加载器、静态 SVG 依赖图、全屏和导出状态。 |
-| 测试：`packages/uniapp-optimizer-inspector/src/visualize.test.ts` | 断言 HTML 合约、资源 URL、导出控件和 Motion 语义。 |
-| 修改：`packages/uniapp-optimizer-inspector/src/server.ts` | 提供浏览器 IIFE 静态资源、正确 MIME、禁止未知资源。 |
-| 测试：`packages/uniapp-optimizer-inspector/src/server.test.ts` | 断言 HTML、图表资源、`HEAD`、未知资源和方法限制。 |
-| 修改：`packages/uniapp-optimizer-inspector/README.md` | 添加图表、全屏和导出使用说明。 |
+| 修改：`packages/wechat-optimizer-inspector/package.json` | 增加 Chart.js、浏览器资源构建和图表测试命令。 |
+| 创建：`packages/wechat-optimizer-inspector/tsdown.config.ts` | 分开构建 Node library/CLI 与浏览器图表 IIFE，并将 Chart.js 打进浏览器资源。 |
+| 创建：`packages/wechat-optimizer-inspector/src/chart-data.ts` | 将 `PackageSizeComparison` 转为柱状图、环形图的纯数据与颜色状态。 |
+| 测试：`packages/wechat-optimizer-inspector/src/chart-data.test.ts` | 断言阈值、颜色、精确体积和占比计算。 |
+| 创建：`packages/wechat-optimizer-inspector/src/chart-runtime.ts` | 显式注册 Chart.js 所需模块，在浏览器中挂载/更新/销毁两张图表。 |
+| 创建：`packages/wechat-optimizer-inspector/src/chart-runtime.test.ts` | mock Chart.js 模块，断言只注册所需组件与销毁语义。 |
+| 修改：`packages/wechat-optimizer-inspector/src/visualize.ts` | 输出图表容器、tooltip 文案、动态加载器、静态 SVG 依赖图、全屏和导出状态。 |
+| 测试：`packages/wechat-optimizer-inspector/src/visualize.test.ts` | 断言 HTML 合约、资源 URL、导出控件和 Motion 语义。 |
+| 修改：`packages/wechat-optimizer-inspector/src/server.ts` | 提供浏览器 IIFE 静态资源、正确 MIME、禁止未知资源。 |
+| 测试：`packages/wechat-optimizer-inspector/src/server.test.ts` | 断言 HTML、图表资源、`HEAD`、未知资源和方法限制。 |
+| 修改：`packages/wechat-optimizer-inspector/README.md` | 添加图表、全屏和导出使用说明。 |
 
 本计划不包含 git commit 步骤：当前工作区尚有未跟踪初始化文件，且用户未请求提交。
 
 ### 任务 1：建立图表数据与颜色语义
 
 **文件：**
-- 创建：`packages/uniapp-optimizer-inspector/src/chart-data.ts`
-- 测试：`packages/uniapp-optimizer-inspector/src/chart-data.test.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/chart-data.ts`
+- 测试：`packages/wechat-optimizer-inspector/src/chart-data.test.ts`
 
 - [ ] **步骤 1：编写失败的阈值与颜色测试**
 
@@ -80,7 +80,7 @@ describe('createPackageSizeChartData', () => {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/chart-data.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/chart-data.test.ts
 ```
 
 预期：FAIL，报错找不到 `./chart-data` 或 `createPackageSizeChartData`。
@@ -123,7 +123,7 @@ export function createPackageSizeChartData(comparison: PackageSizeComparison) {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/chart-data.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/chart-data.test.ts
 ```
 
 预期：PASS，四个用例全部通过。
@@ -131,10 +131,10 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/chart-data.test.ts
 ### 任务 2：构建按需加载的 Chart.js 浏览器资源
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/package.json`
-- 创建：`packages/uniapp-optimizer-inspector/tsdown.config.ts`
-- 创建：`packages/uniapp-optimizer-inspector/src/chart-runtime.ts`
-- 测试：`packages/uniapp-optimizer-inspector/src/chart-runtime.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/package.json`
+- 创建：`packages/wechat-optimizer-inspector/tsdown.config.ts`
+- 创建：`packages/wechat-optimizer-inspector/src/chart-runtime.ts`
+- 测试：`packages/wechat-optimizer-inspector/src/chart-runtime.test.ts`
 
 - [ ] **步骤 1：编写失败的 Chart.js 注册测试**
 
@@ -173,7 +173,7 @@ describe('registerInspectorCharts', () => {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/chart-runtime.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/chart-runtime.test.ts
 ```
 
 预期：FAIL，报错找不到 `chart-runtime`。
@@ -183,7 +183,7 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/chart-runtime.test.ts
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector add chart.js
+pnpm --filter @zero/wechat-optimizer-inspector add chart.js
 ```
 
 实现：
@@ -228,9 +228,9 @@ export function registerInspectorCharts() {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/chart-runtime.test.ts
-pnpm --filter @zero/uniapp-optimizer-inspector build
-test -f packages/uniapp-optimizer-inspector/dist/assets/chart-runtime.iife.js
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/chart-runtime.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector build
+test -f packages/wechat-optimizer-inspector/dist/assets/chart-runtime.iife.js
 ```
 
 预期：测试 PASS；浏览器 IIFE 存在，且其输出中不包含 `chart.js/auto`。
@@ -238,8 +238,8 @@ test -f packages/uniapp-optimizer-inspector/dist/assets/chart-runtime.iife.js
 ### 任务 3：以 TDD 更新图表容器、tooltip 与 Motion 状态
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
 
 - [ ] **步骤 1：扩展失败的 HTML 合约测试**
 
@@ -261,7 +261,7 @@ expect(html).toContain('/assets/chart-runtime.iife.js')
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/visualize.test.ts
 ```
 
 预期：FAIL，缺少新的 chart/export contract 文本。
@@ -305,7 +305,7 @@ function loadChartRuntime() {
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/visualize.test.ts
 ```
 
 预期：PASS；原有三栏布局断言仍通过。
@@ -313,8 +313,8 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/visualize.test.ts
 ### 任务 4：实现 SVG 依赖图全屏、静态连线与导出
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
 
 - [ ] **步骤 1：编写失败的依赖图交互合约测试**
 
@@ -332,7 +332,7 @@ expect(html).toContain('class="relation-edge motion"')
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/visualize.test.ts
 ```
 
 预期：FAIL，缺少全屏与导出 DOM contract。
@@ -364,7 +364,7 @@ PNG 导出必须克隆当前 SVG、内联计算后的样式、等待图片加载
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/visualize.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/visualize.test.ts
 ```
 
 预期：PASS；静态边与动效层同时存在于 Motion on HTML，关闭 Motion 时仅移除 motion class/path。
@@ -372,8 +372,8 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/visualize.test.ts
 ### 任务 5：提供资源路由与端到端 HTTP 测试
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/src/server.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/server.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/server.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/server.test.ts`
 
 - [ ] **步骤 1：编写失败的静态资源 HTTP 测试**
 
@@ -393,7 +393,7 @@ expect(await headResponse.text()).toBe('')
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/server.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/server.test.ts
 ```
 
 预期：FAIL，当前 server 对 `/assets/*` 返回 404。
@@ -415,8 +415,8 @@ const assets = new Map([
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector build
-pnpm --filter @zero/uniapp-optimizer-inspector test -- src/server.test.ts
+pnpm --filter @zero/wechat-optimizer-inspector build
+pnpm --filter @zero/wechat-optimizer-inspector test -- src/server.test.ts
 ```
 
 预期：PASS；首页、浏览器 IIFE、`HEAD`、404、405 均符合预期。
@@ -424,7 +424,7 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/server.test.ts
 ### 任务 6：补齐使用说明并执行完整验证
 
 **文件：**
-- 修改：`packages/uniapp-optimizer-inspector/README.md`
+- 修改：`packages/wechat-optimizer-inspector/README.md`
 
 - [ ] **步骤 1：更新 README 的功能与导出说明**
 
@@ -444,9 +444,9 @@ pnpm --filter @zero/uniapp-optimizer-inspector test -- src/server.test.ts
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test
+pnpm --filter @zero/wechat-optimizer-inspector test
 pnpm --dir . typecheck:inspector
-pnpm --filter @zero/uniapp-optimizer-inspector build
+pnpm --filter @zero/wechat-optimizer-inspector build
 ```
 
 预期：三条命令均以退出码 `0` 完成。
@@ -456,7 +456,7 @@ pnpm --filter @zero/uniapp-optimizer-inspector build
 运行：
 
 ```bash
-zero-uni-inspect run --port 4173
+wechat-inspector-legacy run --port 4173
 ```
 
 验证：首次 `Explore` 不请求 `/assets/chart-runtime.iife.js`；进入 `Compare` 后只请求一次；柱图具有四条阈值线和精确 tooltip；环图动画结束后占比正确；关闭 Motion 后没有图表/连线动态层；全屏依赖图可平移缩放；PNG/SVG/JSON 文件可打开。

@@ -1,0 +1,43 @@
+{
+  "name": "@zero/wechat-optimizer-inspector-web",
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Vue 3 + vue-router + TSX online Inspector UI for @zero/wechat-optimizer-bridge",
+  "author": {
+    "name": "zerotower",
+    "email": "zerotower@163.com"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
+    "directory": "packages/wechat-optimizer-inspector-web"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zero/wechat-optimizer-inspector": "workspace:*",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@vitejs/plugin-vue-jsx": "^4.1.1",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7",
+    "vitest": "^3.2.4"
+  }
+}

@@ -2,12 +2,12 @@
 
 **状态：** 待评审
 **日期：** 2026-08-08
-**适用项目：** `psy-sdk-uni` 及其 `vite-uniapp-optimizer` 插件
+**适用项目：** `psy-sdk-uni` 及其 `vite-wechat-optimizer` 插件
 **文档类型：** 技术规格（Technical Specification）
 
 ## 1. 背景
 
-`vite-uniapp-optimizer` 已经能够在构建期间生成三阶段依赖图：
+`vite-wechat-optimizer` 已经能够在构建期间生成三阶段依赖图：
 
 - `raw`：Rollup 静态模块图建立后的原始依赖关系。
 - `core`：分包策略、主包保护、Chunk 归属和策略决策完成后的核心图。
@@ -108,7 +108,7 @@ bun run report -- --input ../node_modules/.cache/uni-ku-bundle-optimizer
 
 ```mermaid
 flowchart LR
-  A["uni-app 构建"] --> B["vite-uniapp-optimizer"]
+  A["uni-app 构建"] --> B["vite-wechat-optimizer"]
   B --> C["raw 图"]
   B --> D["core 图"]
   B --> E["final 产物图"]
@@ -526,7 +526,7 @@ Prompt 引导 AI 按以下顺序分析：
 可视化工具变更后必须执行：
 
 ```bash
-npm -C plugins/vite-uniapp-optimizer run test -- --run
+npm -C plugins/vite-wechat-optimizer run test -- --run
 npm run build:mp-weixin
 ```
 
@@ -599,7 +599,7 @@ npm run build:mp-weixin
 
 ## 16. 待确认事项
 
-- [ ] 可视化工具目录最终放在仓库根目录 `visualizer/`，还是插件目录下的 `plugins/vite-uniapp-optimizer/visualizer/`。
+- [ ] 可视化工具目录最终放在仓库根目录 `visualizer/`，还是插件目录下的 `plugins/vite-wechat-optimizer/visualizer/`。
 - [ ] MCP Server 首期是否只支持本地 `stdio`，还是同时支持 Streamable HTTP。
 - [ ] 是否需要在构建完成后自动启动或自动打开可视化页面。
 - [ ] 是否需要把分包文件体积报告作为插件新的标准输出。

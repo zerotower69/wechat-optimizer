@@ -27,7 +27,7 @@ async function main() {
       process.exitCode = 1
       return
     }
-    const output = path.join(process.cwd(), 'node_modules/.cache/zero-uniapp-optimizer', `wechat-size.${snapshot}.json`)
+    const output = path.join(process.cwd(), 'node_modules/.cache/zero-wechat-optimizer', `wechat-size.${snapshot}.json`)
     const report = await analyzeWechatArtifacts({ artifactDir, output })
     console.log(JSON.stringify({
       artifactDir: report.artifactDir,
@@ -42,7 +42,7 @@ async function main() {
   process.exitCode = 1
 }
 
-main().catch(error => {
+main().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error))
   process.exitCode = 1
 })

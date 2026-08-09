@@ -1,8 +1,8 @@
-# `@zero/uniapp-optimizer-inspector` 图表与依赖图导出规格
+# `@zero/wechat-optimizer-inspector` 图表与依赖图导出规格
 
 ## 1. 目标
 
-为 `@zero/uniapp-optimizer-inspector` 增加专业的包体积分析视图，同时保持依赖图的独立交互能力。
+为 `@zero/wechat-optimizer-inspector` 增加专业的包体积分析视图，同时保持依赖图的独立交互能力。
 
 本次设计解决以下问题：
 
@@ -13,7 +13,7 @@
 - 依赖图不能因为增加图表而丢失连线、路径动画或全屏观察能力。
 - 包体积图、环形图和依赖图需要支持单独导出。
 
-本规格只约束 Inspector，不改变 `@zero/uniapp-optimizer` 的构建和分包决策逻辑。
+本规格只约束 Inspector，不改变 `@zero/wechat-optimizer` 的构建和分包决策逻辑。
 
 ## 1.1 视觉原型附件
 
@@ -61,7 +61,7 @@ Chart.register(
 )
 ```
 
-Chart.js 依赖只属于 `@zero/uniapp-optimizer-inspector`，不得进入 `@zero/uniapp-optimizer` 插件包，也不得被 uni-app 构建产物引用。
+Chart.js 依赖只属于 `@zero/wechat-optimizer-inspector`，不得进入 `@zero/wechat-optimizer` 插件包，也不得被 uni-app 构建产物引用。
 
 ### 2.2 独立依赖图引擎
 
@@ -218,7 +218,7 @@ interface PackageSizeComparison {
 - Chart.js 模块加载失败时，显示原生静态数据表，不影响依赖图浏览。
 - 同一个报告生命周期内复用 Chart 实例，更新数据时调用更新接口，不重复创建画布。
 - 离开图表视图时销毁实例，避免监听器和 Canvas 长期占用内存。
-- 图表组件不写入优化报告，也不改变固定缓存目录 `node_modules/.cache/zero-uniapp-optimizer`。
+- 图表组件不写入优化报告，也不改变固定缓存目录 `node_modules/.cache/zero-wechat-optimizer`。
 
 ## 9. 模块边界
 
@@ -264,14 +264,14 @@ visualize.ts
 
 ### 工程验证
 
-- `pnpm --filter @zero/uniapp-optimizer-inspector test`
-- `pnpm --filter @zero/uniapp-optimizer-inspector build`
-- 使用真实 `before / plan / after` 报告启动 `zero-uni-inspect run`。
+- `pnpm --filter @zero/wechat-optimizer-inspector test`
+- `pnpm --filter @zero/wechat-optimizer-inspector build`
+- 使用真实 `before / plan / after` 报告启动 `wechat-inspector-legacy run`。
 - 在浏览器中验证 Canvas 图表、SVG 依赖图和三种导出结果。
 
 ## 11. 非目标
 
-- 不在 `@zero/uniapp-optimizer` 中引入 Chart.js。
+- 不在 `@zero/wechat-optimizer` 中引入 Chart.js。
 - 不把 Chart.js 用作通用依赖图引擎。
 - 不在本次设计中增加构建后重新分包、修改 `pages.json` 或修改微信小程序产物的逻辑。
 - 不承诺导出的 PNG 与浏览器截图在所有字体环境下像素级一致；SVG 和 JSON 是可重复分析的主数据格式。

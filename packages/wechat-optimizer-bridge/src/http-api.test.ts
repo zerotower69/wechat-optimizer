@@ -1,0 +1,207 @@
+import type { BridgeServer } from './server'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { optimizerReportCacheDirectory } from '@zero/wechat-optimizer-core'
+import { afterEach, expect, it } from 'vitest'
+import { startBridgeServer } from './server'
+
+const roots: string[] = []
+afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })))
+
+function createFixture(): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-bridge-api-'))
+  roots.push(root)
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0' }))
+  fs.writeFileSync(path.join(root, 'pages.json'), JSON.stringify({ pages: [{ path: 'pages/index/index' }], subPackages: [{ root: 'pages-client' }] }))
+  fs.mkdirSync(path.join(root, 'pages-client'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'pages-client/package.json'), JSON.stringify({ name: 'pages-client', version: '0.1.0' }))
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'src/index.ts'), 'export const value = 1')
+  return root
+}
+
+async function authorize(bridge: BridgeServer): Promise<string> {
+  const pending = bridge.auth.request()
+  const session = await (await fetch(`${bridge.url}/api/authorization/confirm`, { method: 'POST', body: JSON.stringify({ code: pending.code }) })).json() as { token: string }
+  return session.token
+}
+
+it('keeps authorization codes out of HTTP responses', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false })
+  try {
+    const response = await fetch(`${bridge.url}/api/authorization/request`, { method: 'POST' })
+    const body = await response.json() as Record<string, unknown>
+    expect(body).toMatchObject({ status: 'pending' })
+    expect(body).not.toHaveProperty('code')
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('rejects unrelated localhost origins and unauthenticated revocation', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false })
+  try {
+    const foreign = await fetch(`${bridge.url}/api/health`, { headers: { Origin: 'http://127.0.0.1:9999' } })
+    expect(foreign.status).toBe(403)
+    const revoke = await fetch(`${bridge.url}/api/authorization/revoke`, { method: 'POST' })
+    expect(revoke.status).toBe(401)
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+function createFakeSpawn(log: string[], failCommands: readonly string[] = []) {
+  return (command: string, args: readonly string[]) => {
+    log.push(`${command} ${args.join(' ')}`)
+    const handlers: { error?: (error: Error) => void, spawn?: () => void } = {}
+    queueMicrotask(() => {
+      if (failCommands.includes(command)) {
+        const error = new Error(`spawn ${command} ENOENT`) as NodeJS.ErrnoException
+        error.code = 'ENOENT'
+        handlers.error?.(error)
+      }
+      else {
+        handlers.spawn?.()
+      }
+    })
+    return {
+      once(event: 'error' | 'spawn', listener: (error?: Error) => void) {
+        if (event === 'error')
+          handlers.error = listener
+        else handlers.spawn = listener as () => void
+        return undefined
+      },
+      unref() {},
+    }
+  }
+}
+
+it('exposes capability flags on the health endpoint', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false })
+  try {
+    const health = await (await fetch(`${bridge.url}/api/health`)).json() as Record<string, unknown>
+    expect(health.capabilities).toEqual({ project: true, report: true, sourceRead: true, sourceOpen: true })
+    expect(health.protocolVersion).toBe('1')
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('filters strategy decisions by status and strategy name', async () => {
+  const root = createFixture()
+  fs.mkdirSync(path.join(root, optimizerReportCacheDirectory), { recursive: true })
+  fs.writeFileSync(path.join(root, optimizerReportCacheDirectory, 'strategy-decisions.json'), JSON.stringify([
+    { strategyName: 'shared', id: 'decision-1', packageName: '@scope/shared', result: { chunk: 'pages-client' } },
+    { strategyName: 'copy', id: 'decision-2', packageName: '@scope/other', result: { conflict: { type: 'multi-subpackage', message: 'conflicting subpackage targets' } } },
+  ]))
+  const bridge = await startBridgeServer({ root, watch: false })
+  try {
+    const all = await (await fetch(`${bridge.url}/api/report/decisions`)).json() as { decisions: unknown[] }
+    expect(all.decisions).toHaveLength(2)
+    const filtered = await (await fetch(`${bridge.url}/api/report/decisions?status=conflict`)).json() as { decisions: Array<{ packageName: string, status: string }> }
+    expect(filtered.decisions).toHaveLength(1)
+    expect(filtered.decisions[0]).toMatchObject({ packageName: '@scope/other', strategyName: 'copy', status: 'conflict' })
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('returns a normalized visualization model for a report stage', async () => {
+  const root = createFixture()
+  fs.mkdirSync(path.join(root, optimizerReportCacheDirectory), { recursive: true })
+  fs.writeFileSync(path.join(root, optimizerReportCacheDirectory, 'dependency-graph.after.json'), JSON.stringify({
+    stage: 'after',
+    nodes: [
+      { id: 'src/index.ts', normalizedId: 'src/index.ts', scope: 'main' },
+      { id: 'node_modules/demo/index.js', normalizedId: 'demo/index.js', nodeModulePackage: 'demo', subpackageRoot: 'pages-client' },
+    ],
+    links: [{ source: 'src/index.ts', target: 'node_modules/demo/index.js', referenceType: 'static' }],
+    diagnostics: [],
+  }))
+  const bridge = await startBridgeServer({ root, watch: false })
+  try {
+    const response = await fetch(`${bridge.url}/api/report/stage/after`)
+    const stage = await response.json() as Record<string, any>
+    expect(response.status).toBe(200)
+    expect(stage).toMatchObject({
+      stage: 'after',
+      summary: { nodes: 2, links: 1, packages: 1, subpackages: 1 },
+    })
+    expect(stage.nodes[1]).toMatchObject({
+      id: 'node_modules/demo/index.js',
+      label: 'demo/index.js',
+      packageName: 'demo',
+      subpackage: 'pages-client',
+    })
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('describes a subpackage by package name', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false })
+  try {
+    const data = await (await fetch(`${bridge.url}/api/project/package?packageName=pages-client`)).json() as Record<string, unknown>
+    expect(data).toMatchObject({ found: true, scope: 'subpackage', root: 'pages-client', name: 'pages-client', version: '0.1.0', packageJson: 'pages-client/package.json' })
+    const missing = await (await fetch(`${bridge.url}/api/project/package?packageName=unknown`)).json() as Record<string, unknown>
+    expect(missing.found).toBe(false)
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('requires authorization before opening source files', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false })
+  try {
+    const response = await fetch(`${bridge.url}/api/source/open`, { method: 'POST', body: JSON.stringify({ path: 'src/index.ts' }) })
+    expect(response.status).toBe(401)
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('opens source files in the preferred editor and falls back to the system editor', async () => {
+  const root = createFixture()
+  const calls: string[] = []
+  const bridge = await startBridgeServer({ root, watch: false, spawn: createFakeSpawn(calls, ['code']) as never })
+  try {
+    const token = await authorize(bridge)
+    const response = await fetch(`${bridge.url}/api/source/open`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ path: 'src/index.ts', line: 1, column: 14 }),
+    })
+    const result = await response.json() as Record<string, unknown>
+    expect(response.status).toBe(200)
+    expect(result).toMatchObject({ opened: true, mode: 'system', fallback: true, path: 'src/index.ts', line: 1, column: 14 })
+    expect(calls[0]).toContain('code --goto')
+    expect(calls[1]).toContain('open ')
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('rejects opening source files when allowOpen is disabled', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false, source: { allowOpen: false } })
+  try {
+    const token = await authorize(bridge)
+    const response = await fetch(`${bridge.url}/api/source/open`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ path: 'src/index.ts' }),
+    })
+    expect(response.status).toBe(403)
+  }
+  finally {
+    await bridge.close()
+  }
+})

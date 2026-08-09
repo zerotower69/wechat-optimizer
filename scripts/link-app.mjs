@@ -2,36 +2,39 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import {
   assertAppDirectory,
   assertBuiltPackage,
   defaultPackageName,
   describeLinkTarget,
+  ensurePackageBinLinks,
   findWorkspacePackage,
   getPackageBinLinks,
   getPackageTarget,
   getStatePath,
+  knownWorkspacePackages,
   parseArguments,
   readLinkState,
   realpathIfExists,
-  ensurePackageBinLinks,
   writeLinkState,
 } from './link-utils.mjs'
 
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-function main() {
-  const options = parseArguments(process.argv.slice(2))
-  const appDirectory = path.resolve(options['app-dir'] ?? '')
-  const packageName = options.package ?? defaultPackageName
-  if (!options['app-dir']) {
-    throw new Error('Required argument: --app-dir <path>')
+function linkPackage(appDirectory, packageName, lenient) {
+  let packageInfo
+  try {
+    packageInfo = findWorkspacePackage(workspaceRoot, packageName)
+    assertBuiltPackage(packageInfo.directory)
   }
-
-  assertAppDirectory(appDirectory)
-  const packageInfo = findWorkspacePackage(workspaceRoot, packageName)
-  assertBuiltPackage(packageInfo.directory)
+  catch (error) {
+    if (!lenient)
+      throw error
+    console.log(`Skipped ${packageName}: ${error instanceof Error ? error.message : String(error)}`)
+    return
+  }
 
   const sourcePath = realpathIfExists(packageInfo.directory)
   const targetPath = getPackageTarget(appDirectory, packageName)
@@ -84,6 +87,19 @@ function main() {
   })
   console.log(`Linked: ${packageName} -> ${sourcePath}`)
   console.log(`State: ${statePath}`)
+}
+
+function main() {
+  const options = parseArguments(process.argv.slice(2), ['all'])
+  if (!options['app-dir']) {
+    throw new Error('Required argument: --app-dir <path>')
+  }
+  const appDirectory = path.resolve(options['app-dir'])
+  assertAppDirectory(appDirectory)
+  const packageNames = options.all ? knownWorkspacePackages : [options.package ?? defaultPackageName]
+  for (const packageName of packageNames) {
+    linkPackage(appDirectory, packageName, Boolean(options.all))
+  }
 }
 
 try {

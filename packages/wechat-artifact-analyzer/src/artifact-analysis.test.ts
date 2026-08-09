@@ -13,7 +13,7 @@ afterEach(() => {
 })
 
 function createArtifactFixture() {
-  const artifactDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-wechat-analyzer-'))
+  const artifactDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wechat-artifact-analyzer-'))
   temporaryDirectories.push(artifactDir)
   fs.mkdirSync(path.join(artifactDir, 'pages-client'), { recursive: true })
   fs.mkdirSync(path.join(artifactDir, 'pages-decoration-ecommerce/common'), { recursive: true })

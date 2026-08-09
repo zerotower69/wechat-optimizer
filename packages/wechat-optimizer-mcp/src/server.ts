@@ -1,0 +1,352 @@
+import type { DiagnosticInput, DiagnosticKind, EditorSpawn, ReportStage, VisualizationNode, VisualizationStage } from '@zero/wechat-optimizer-core'
+import path from 'node:path'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import {
+  createDiagnostics,
+  createPackageSizeComparison,
+  createVisualizationStage,
+  describeProjectPackage,
+  EditorOpenError,
+  filterDiagnostics,
+  findCrossSubpackageReferences,
+  loadInspectorConfig,
+  loadOptimizerReports,
+  normalizeStrategyDecision,
+  openInEditor,
+  readProjectManifest,
+  readSourceFile,
+  resolveSourceLocation,
+  sanitizeConfigValue,
+  SourceAccessError,
+} from '@zero/wechat-optimizer-core'
+import { z } from 'zod'
+import { registerOptimizerPrompts } from './prompts'
+import { registerOptimizerResources } from './resources'
+
+export interface OptimizerMcpServerOptions {
+  source?: { allowRead?: readonly string[], allowOpen?: boolean, maxFileSize?: number }
+  spawn?: EditorSpawn
+}
+
+const stageSchema = z.enum(['before', 'plan', 'after'])
+
+const READ_ONLY_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+
+function textResult(value: unknown) {
+  return {
+    content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }],
+  }
+}
+
+function errorResult(message: string) {
+  return {
+    content: [{ type: 'text' as const, text: JSON.stringify({ error: message }, null, 2) }],
+    isError: true,
+  }
+}
+
+function getStage(reports: ReturnType<typeof loadOptimizerReports>, stage: ReportStage): VisualizationStage | undefined {
+  const report = reports[stage]
+  if (!report)
+    return undefined
+  return createVisualizationStage(report, stage)
+}
+
+function emptyStage(stage: ReportStage): VisualizationStage {
+  return { stage, nodes: [], links: [], diagnostics: [], summary: { nodes: 0, links: 0, packages: 0, subpackages: 0, duplicatePackages: 0 } }
+}
+
+function filterStageNodes(stage: VisualizationStage, filters: { moduleId?: string, packageName?: string, subpackage?: string, scope?: string }): VisualizationNode[] {
+  return stage.nodes.filter((node) => {
+    if (filters.moduleId && node.id !== filters.moduleId)
+      return false
+    if (filters.packageName && node.packageName !== filters.packageName)
+      return false
+    if (filters.subpackage && node.subpackage !== filters.subpackage)
+      return false
+    if (filters.scope && node.scope !== filters.scope)
+      return false
+    return true
+  })
+}
+
+function mapSourceLocations(root: string, nodes: readonly VisualizationNode[], allowRead?: readonly string[]) {
+  return nodes.map((node) => {
+    const resolved = resolveSourceLocation({ root, nodeId: node.id, allowRead })
+    return { ...node, source: resolved.resolved ? resolved.location : undefined, sourceUnresolvedReason: resolved.resolved ? undefined : resolved.reason }
+  })
+}
+
+export function createOptimizerMcpServer(projectRoot: string, options: OptimizerMcpServerOptions = {}) {
+  const root = path.resolve(projectRoot)
+  const server = new McpServer({
+    name: '@zero/wechat-optimizer-mcp',
+    version: '1.0.0',
+  }, {
+    capabilities: { tools: {}, resources: {}, prompts: {} },
+    instructions: 'Read-only inspection of uni-app optimizer projects: reports, strategy decisions, diagnostics, project metadata, and allow-listed source mapping. This server never runs builds or writes source files.',
+  })
+
+  const loadReports = () => loadOptimizerReports(root)
+
+  server.registerTool('inspect_dependency_graph', {
+    title: 'Inspect dependency graph',
+    description: 'Read a normalized dependency graph stage with optional module, package, subpackage, scope, and link-type filters plus optional source mapping.',
+    inputSchema: {
+      stage: stageSchema.optional().default('after'),
+      moduleId: z.string().optional(),
+      packageName: z.string().optional(),
+      subpackage: z.string().optional(),
+      scope: z.string().optional(),
+      linkType: z.string().optional(),
+      includeSourceMapping: z.boolean().optional(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ stage, moduleId, packageName, subpackage, scope, linkType, includeSourceMapping }) => {
+    const normalized = getStage(loadReports(), stage) ?? emptyStage(stage)
+    const hasFilter = Boolean(moduleId || packageName || subpackage || scope)
+    const nodes = hasFilter ? filterStageNodes(normalized, { moduleId, packageName, subpackage, scope }) : normalized.nodes
+    const nodeIds = new Set(nodes.map(node => node.id))
+    const links = normalized.links.filter((link) => {
+      if (linkType && link.type !== linkType)
+        return false
+      return hasFilter ? nodeIds.has(link.source) && nodeIds.has(link.target) : true
+    })
+    const payloadNodes = includeSourceMapping ? mapSourceLocations(root, nodes, options.source?.allowRead) : nodes
+    return textResult({ stage, summary: normalized.summary, nodes: payloadNodes, links })
+  })
+
+  server.registerTool('compare_optimization_stages', {
+    title: 'Compare optimization stages',
+    description: 'Compare node, edge, package, subpackage, and diagnostic counts between two report stages, with source-mapping counts and optional WeChat size comparison.',
+    inputSchema: {
+      from: stageSchema.default('before'),
+      to: stageSchema.default('after'),
+      includeSizeComparison: z.boolean().optional(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ from, to, includeSizeComparison }) => {
+    const reports = loadReports()
+    const fromStage = getStage(reports, from) ?? emptyStage(from)
+    const toStage = getStage(reports, to) ?? emptyStage(to)
+    const sourceMapping = {
+      from: mapSourceLocations(root, fromStage.nodes, options.source?.allowRead).filter(node => node.source).length,
+      to: mapSourceLocations(root, toStage.nodes, options.source?.allowRead).filter(node => node.source).length,
+    }
+    const result: Record<string, unknown> = {
+      from,
+      to,
+      summary: {
+        nodes: toStage.summary.nodes - fromStage.summary.nodes,
+        links: toStage.summary.links - fromStage.summary.links,
+        packages: toStage.summary.packages - fromStage.summary.packages,
+        subpackages: toStage.summary.subpackages - fromStage.summary.subpackages,
+        duplicatePackages: toStage.summary.duplicatePackages - fromStage.summary.duplicatePackages,
+        diagnostics: toStage.diagnostics.length - fromStage.diagnostics.length,
+      },
+      sourceMapping,
+    }
+    if (includeSizeComparison !== false) {
+      result.sizeComparison = createPackageSizeComparison(reports) ?? null
+    }
+    return textResult(result)
+  })
+
+  server.registerTool('find_cross_subpackage_references', {
+    title: 'Find cross-subpackage references',
+    description: 'List static references that cross the main package or subpackage boundary, optionally filtered by subpackage and annotated with source locations.',
+    inputSchema: {
+      subpackage: z.string().optional(),
+      includeSourceLocations: z.boolean().optional(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ subpackage, includeSourceLocations }) => {
+    let references = findCrossSubpackageReferences(loadReports())
+    if (subpackage) {
+      references = references.filter(reference => reference.sourceSubpackage === subpackage || reference.targetSubpackage === subpackage)
+    }
+    if (!includeSourceLocations)
+      return textResult(references)
+    return textResult(references.map((reference) => {
+      const resolved = resolveSourceLocation({ root, nodeId: reference.source, allowRead: options.source?.allowRead })
+      return { ...reference, sourceLocation: resolved.resolved ? resolved.location : undefined }
+    }))
+  })
+
+  server.registerTool('get_strategy_decisions', {
+    title: 'Get strategy decisions',
+    description: 'Read normalized node_modules strategy decisions with derived status (applied/conflict/retained/skipped) and subpackage placement, optionally filtered.',
+    inputSchema: {
+      packageName: z.string().optional(),
+      strategyName: z.string().optional(),
+      status: z.enum(['applied', 'conflict', 'retained', 'skipped']).optional(),
+      subpackage: z.string().optional(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ packageName, strategyName, status, subpackage }) => {
+    const decisions = loadReports().decisions.map(normalizeStrategyDecision).filter((decision): decision is NonNullable<typeof decision> => Boolean(decision)).filter((decision) => {
+      if (packageName && decision.packageName !== packageName)
+        return false
+      if (strategyName && decision.strategyName !== strategyName)
+        return false
+      if (status && decision.status !== status)
+        return false
+      if (subpackage && decision.subpackage !== subpackage)
+        return false
+      return true
+    })
+    return textResult(decisions)
+  })
+
+  server.registerTool('inspect_project_manifest', {
+    title: 'Inspect project manifest',
+    description: 'Read sanitized project metadata: main package, subpackages, package manager, report stages, and field-level warnings. Paths are relative to the project root.',
+    inputSchema: {},
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, () => textResult(readProjectManifest(root)))
+
+  server.registerTool('inspect_package_manifest', {
+    title: 'Inspect package manifest',
+    description: 'Read a single package.json by relative path or package name, including module and relation counts from the latest report stage.',
+    inputSchema: {
+      path: z.string().optional(),
+      packageName: z.string().optional(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ path: packagePath, packageName }) => textResult(describeProjectPackage(root, { path: packagePath, packageName })))
+
+  server.registerTool('inspect_optimizer_config', {
+    title: 'Inspect optimizer config',
+    description: 'Read the effective inspector/optimizer configuration snapshot with its source file, config diagnostics, and redacted sensitive values.',
+    inputSchema: {},
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, () => {
+    const config = loadInspectorConfig({ root })
+    return textResult({ source: config.source, diagnostics: config.diagnostics, config: sanitizeConfigValue(config.config) })
+  })
+
+  server.registerTool('inspect_diagnostics', {
+    title: 'Inspect diagnostics',
+    description: 'Read unified diagnostics from configuration, project metadata, and report stages, optionally filtered by level or kind.',
+    inputSchema: {
+      level: z.enum(['info', 'warning', 'error']).optional(),
+      kind: z.string().optional(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ level, kind }) => {
+    const diagnostics = createDiagnostics(collectDiagnosticInputs(root))
+    return textResult(filterDiagnostics(diagnostics, {
+      levels: level ? [level] : undefined,
+      kinds: kind ? [kind as DiagnosticKind] : undefined,
+    }))
+  })
+
+  server.registerTool('resolve_source_location', {
+    title: 'Resolve source location',
+    description: 'Map a graph node to its original source file, returning a relative path, package info, and an explanatory reason when the node cannot be mapped.',
+    inputSchema: {
+      nodeId: z.string(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ nodeId }) => textResult(resolveSourceLocation({ root, nodeId, allowRead: options.source?.allowRead })))
+
+  server.registerTool('read_source_file', {
+    title: 'Read source file',
+    description: 'Read allow-listed source content by relative path or node id, with optional line ranges. Fails with a structured error outside the allow-list.',
+    inputSchema: {
+      path: z.string().optional(),
+      nodeId: z.string().optional(),
+      startLine: z.number().int().positive().optional(),
+      endLine: z.number().int().positive().optional(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ path: filePath, nodeId, startLine, endLine }) => {
+    try {
+      let target = filePath
+      if (!target && nodeId) {
+        const resolved = resolveSourceLocation({ root, nodeId, allowRead: options.source?.allowRead })
+        if (!resolved.resolved)
+          return errorResult(`Unable to resolve source location: ${resolved.reason}`)
+        target = resolved.location.path
+      }
+      if (!target)
+        return errorResult('Provide either path or nodeId to read a source file.')
+      return textResult(readSourceFile({ root, path: target, startLine, endLine, allowRead: options.source?.allowRead, maxFileSize: options.source?.maxFileSize }))
+    }
+    catch (error) {
+      return errorResult(error instanceof Error ? error.message : String(error))
+    }
+  })
+
+  server.registerTool('open_source_file', {
+    title: 'Open source file',
+    description: 'Open an allow-listed source file in the local editor (VS Code preferred, system editor fallback). Side effect on the host machine; controlled by source.allowOpen.',
+    inputSchema: {
+      path: z.string().optional(),
+      nodeId: z.string().optional(),
+      line: z.number().int().positive().optional(),
+      column: z.number().int().positive().optional(),
+      mode: z.enum(['preferred', 'vscode', 'system']).optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  }, async ({ path: filePath, nodeId, line, column, mode }) => {
+    if (options.source?.allowOpen === false) {
+      return errorResult('Opening files in the local editor is disabled by source.allowOpen.')
+    }
+    try {
+      let target = filePath
+      let resolvedLine = line
+      if (!target && nodeId) {
+        const resolved = resolveSourceLocation({ root, nodeId, allowRead: options.source?.allowRead })
+        if (!resolved.resolved)
+          return errorResult(`Unable to resolve source location: ${resolved.reason}`)
+        target = resolved.location.path
+        resolvedLine = resolvedLine ?? resolved.location.line
+      }
+      if (!target)
+        return errorResult('Provide either path or nodeId to open a source file.')
+      const result = await openInEditor({ root, path: target, line: resolvedLine, column, mode: mode ?? 'preferred', allowRead: options.source?.allowRead, spawn: options.spawn })
+      return textResult(result)
+    }
+    catch (error) {
+      const message = error instanceof SourceAccessError || error instanceof EditorOpenError ? error.message : error instanceof Error ? error.message : String(error)
+      return errorResult(message)
+    }
+  })
+
+  registerOptimizerResources(server, root)
+  registerOptimizerPrompts(server)
+
+  return server
+}
+
+function collectDiagnosticInputs(root: string): DiagnosticInput[] {
+  const inputs: DiagnosticInput[] = []
+  const config = loadInspectorConfig({ root })
+  for (const diagnostic of config.diagnostics) {
+    inputs.push({ kind: 'configuration', level: 'warning', message: diagnostic.message, context: { code: diagnostic.code, source: config.source } })
+  }
+  const manifest = readProjectManifest(root)
+  for (const diagnostic of manifest.diagnostics) {
+    inputs.push({ kind: 'project-metadata', level: 'warning', message: diagnostic.message, context: { field: diagnostic.field, path: diagnostic.path } })
+  }
+  const reports = loadOptimizerReports(root)
+  for (const stage of ['before', 'plan', 'after'] as const) {
+    const report = reports[stage]
+    if (!report)
+      continue
+    for (const item of report.diagnostics ?? []) {
+      if (!item || typeof item !== 'object')
+        continue
+      const record = item as Record<string, unknown>
+      inputs.push({
+        kind: typeof record.kind === 'string' ? record.kind : 'report',
+        level: record.level === 'warning' || record.level === 'error' ? record.level : undefined,
+        moduleId: typeof record.moduleId === 'string' ? record.moduleId : undefined,
+        message: typeof record.message === 'string' ? record.message : undefined,
+        context: { ...record, stage },
+      })
+    }
+  }
+  return inputs
+}

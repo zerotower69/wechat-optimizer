@@ -15,8 +15,8 @@
 ### Workspace 与脚本
 
 - 重命名目录：
-  - `packages/bundle-optimizer` → `packages/uniapp-optimizer`
-  - `packages/bundle-optimizer-inspector` → `packages/uniapp-optimizer-inspector`
+  - `packages/bundle-optimizer` → `packages/wechat-optimizer`
+  - `packages/bundle-optimizer-inspector` → `packages/wechat-optimizer-inspector`
   - `packages/uniapp-wechat-analyzer` → `packages/wechat-artifact-analyzer`
 - 修改：`package.json`
 - 修改：`pnpm-workspace.yaml`
@@ -28,33 +28,33 @@
 
 ### 核心插件
 
-- 修改：`packages/uniapp-optimizer/package.json`
-- 修改：`packages/uniapp-optimizer/README.md`
-- 修改：`packages/uniapp-optimizer/src/index.ts`
-- 修改：`packages/uniapp-optimizer/src/type.d.ts`
-- 修改：`packages/uniapp-optimizer/src/common/ParseOptions.ts`
-- 修改：`packages/uniapp-optimizer/src/common/Logger.ts`
-- 修改：`packages/uniapp-optimizer/src/plugin/subpackages-optimization.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/config.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-package-strategy.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-strategy.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-relocation.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/optimization-report.ts`
+- 修改：`packages/wechat-optimizer/package.json`
+- 修改：`packages/wechat-optimizer/README.md`
+- 修改：`packages/wechat-optimizer/src/index.ts`
+- 修改：`packages/wechat-optimizer/src/type.d.ts`
+- 修改：`packages/wechat-optimizer/src/common/ParseOptions.ts`
+- 修改：`packages/wechat-optimizer/src/common/Logger.ts`
+- 修改：`packages/wechat-optimizer/src/plugin/subpackages-optimization.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/config.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-package-strategy.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-strategy.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-relocation.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/optimization-report.ts`
 - 修改：核心插件对应的 `*.test.ts` 文件，覆盖新字段、固定报告名和策略冲突。
 
 ### Inspector
 
-- 修改：`packages/uniapp-optimizer-inspector/package.json`
-- 修改：`packages/uniapp-optimizer-inspector/README.md`
-- 修改：`packages/uniapp-optimizer-inspector/src/cli.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/report.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/server.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/report.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/server.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/package.json`
+- 修改：`packages/wechat-optimizer-inspector/README.md`
+- 修改：`packages/wechat-optimizer-inspector/src/cli.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/report.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/server.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/report.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/server.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
 
 ### 微信产物分析器
 
@@ -77,8 +77,8 @@
 ### 任务 1：重命名 workspace 和发布包
 
 **文件：**
-- 重命名：`packages/bundle-optimizer` → `packages/uniapp-optimizer`
-- 重命名：`packages/bundle-optimizer-inspector` → `packages/uniapp-optimizer-inspector`
+- 重命名：`packages/bundle-optimizer` → `packages/wechat-optimizer`
+- 重命名：`packages/bundle-optimizer-inspector` → `packages/wechat-optimizer-inspector`
 - 重命名：`packages/uniapp-wechat-analyzer` → `packages/wechat-artifact-analyzer`
 - 修改：`package.json`
 - 修改：`pnpm-workspace.yaml`
@@ -92,10 +92,10 @@
 在 workspace 工具测试中增加以下断言，确保包目录、包名和 bin 完全一致：
 
 ```js
-assert.equal(optimizer.name, '@zero/uniapp-optimizer')
-assert.equal(inspector.name, '@zero/uniapp-optimizer-inspector')
+assert.equal(optimizer.name, '@zero/wechat-optimizer')
+assert.equal(inspector.name, '@zero/wechat-optimizer-inspector')
 assert.equal(analyzer.name, '@zero/wechat-artifact-analyzer')
-assert.equal(inspector.bin['zero-uni-inspect'], 'dist/cli.mjs')
+assert.equal(inspector.bin['wechat-inspector-legacy'], 'dist/cli.mjs')
 assert.equal(analyzer.bin['zero-wechat-analyze'], 'dist/cli.mjs')
 ```
 
@@ -114,20 +114,20 @@ pnpm test:workspace-tools
 执行：
 
 ```bash
-mv packages/bundle-optimizer packages/uniapp-optimizer
-mv packages/bundle-optimizer-inspector packages/uniapp-optimizer-inspector
+mv packages/bundle-optimizer packages/wechat-optimizer
+mv packages/bundle-optimizer-inspector packages/wechat-optimizer-inspector
 mv packages/uniapp-wechat-analyzer packages/wechat-artifact-analyzer
 ```
 
-将根包改为 `@zero/uniapp-optimizer-workspace`，将 3 个子包改为规格中的 `@zero/*` 包名，并更新各子包 bin 字段。
+将根包改为 `@zero/wechat-optimizer-workspace`，将 3 个子包改为规格中的 `@zero/*` 包名，并更新各子包 bin 字段。
 
 - [ ] **步骤 4：更新 workspace 工具和链接目标**
 
 将链接工具中的默认包名、包目录解析、状态文件和 `.bin` 链接改为新包名：
 
 ```js
-const defaultPackageName = '@zero/uniapp-optimizer'
-const inspectorBin = 'zero-uni-inspect'
+const defaultPackageName = '@zero/wechat-optimizer'
+const inspectorBin = 'wechat-inspector-legacy'
 const analyzerBin = 'zero-wechat-analyze'
 ```
 
@@ -147,11 +147,11 @@ pnpm test:workspace-tools
 ### 任务 2：重构核心插件配置类型和入口
 
 **文件：**
-- 修改：`packages/uniapp-optimizer/src/type.d.ts`
-- 修改：`packages/uniapp-optimizer/src/common/ParseOptions.ts`
-- 修改：`packages/uniapp-optimizer/src/index.ts`
-- 修改：`packages/uniapp-optimizer/src/public-api.test.ts`
-- 修改：`packages/uniapp-optimizer/src/common/ParseOptions.test.ts`
+- 修改：`packages/wechat-optimizer/src/type.d.ts`
+- 修改：`packages/wechat-optimizer/src/common/ParseOptions.ts`
+- 修改：`packages/wechat-optimizer/src/index.ts`
+- 修改：`packages/wechat-optimizer/src/public-api.test.ts`
+- 修改：`packages/wechat-optimizer/src/common/ParseOptions.test.ts`
 
 - [ ] **步骤 1：增加新配置的类型测试**
 
@@ -190,7 +190,7 @@ expect(options.report.graph.after).toBe(true)
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer test -- src/public-api.test.ts src/common/ParseOptions.test.ts
+pnpm --filter @zero/wechat-optimizer test -- src/public-api.test.ts src/common/ParseOptions.test.ts
 ```
 
 预期：新包尚未生成或新字段尚未解析时失败。
@@ -245,8 +245,8 @@ const logger = options.logger ?? true
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer test
-pnpm --filter @zero/uniapp-optimizer build
+pnpm --filter @zero/wechat-optimizer test
+pnpm --filter @zero/wechat-optimizer build
 ```
 
 预期：核心插件全部测试通过，并生成新包 `dist`。
@@ -254,13 +254,13 @@ pnpm --filter @zero/uniapp-optimizer build
 ### 任务 3：实现策略组、搬迁选项和多策略冲突
 
 **文件：**
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-package-strategy.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-strategy.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-relocation.ts`
-- 修改：`packages/uniapp-optimizer/src/plugin/subpackages-optimization.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-package-strategy.test.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-strategy.test.ts`
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/node-modules-relocation.test.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-package-strategy.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-strategy.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-relocation.ts`
+- 修改：`packages/wechat-optimizer/src/plugin/subpackages-optimization.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-package-strategy.test.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-strategy.test.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/node-modules-relocation.test.ts`
 
 - [ ] **步骤 1：增加 `createStrategy` 和多策略冲突测试**
 
@@ -283,7 +283,7 @@ expect(result.conflicts).toEqual([
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer test -- src/utils/uniapp/node-modules-strategy.test.ts
+pnpm --filter @zero/wechat-optimizer test -- src/utils/uniapp/node-modules-strategy.test.ts
 ```
 
 预期：当前实现尚未暴露冲突列表或仍以旧字段解析，测试失败。
@@ -329,7 +329,7 @@ const conflicts = matches.slice(1)
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer test -- src/utils/uniapp/node-modules-package-strategy.test.ts src/utils/uniapp/node-modules-strategy.test.ts src/utils/uniapp/node-modules-relocation.test.ts
+pnpm --filter @zero/wechat-optimizer test -- src/utils/uniapp/node-modules-package-strategy.test.ts src/utils/uniapp/node-modules-strategy.test.ts src/utils/uniapp/node-modules-relocation.test.ts
 ```
 
 预期：多策略首个命中、冲突警告、静态依赖迁移和 `removeIfUnused` 测试全部通过。
@@ -337,16 +337,16 @@ pnpm --filter @zero/uniapp-optimizer test -- src/utils/uniapp/node-modules-packa
 ### 任务 4：重构报告契约和 Inspector 消费端
 
 **文件：**
-- 修改：`packages/uniapp-optimizer/src/utils/uniapp/optimization-report.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/report.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/cli.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/server.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/report.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/mcp.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/server.test.ts`
-- 修改：`packages/uniapp-optimizer-inspector/src/visualize.test.ts`
+- 修改：`packages/wechat-optimizer/src/utils/uniapp/optimization-report.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/report.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/cli.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/server.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/report.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/mcp.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/server.test.ts`
+- 修改：`packages/wechat-optimizer-inspector/src/visualize.test.ts`
 
 - [ ] **步骤 1：增加固定文件名测试**
 
@@ -371,7 +371,7 @@ stages: {
 }
 ```
 
-不能再自动回退到旧 `wechat-analysis.json` 或旧图文件名。`zero-uni-inspect run` 不再接受 `--report-dir`，始终从当前工作目录的 `node_modules/.cache/zero-uniapp-optimizer` 读取报告。
+不能再自动回退到旧 `wechat-analysis.json` 或旧图文件名。`wechat-inspector-legacy run` 不再接受 `--report-dir`，始终从当前工作目录的 `node_modules/.cache/zero-wechat-optimizer` 读取报告。
 
 - [ ] **步骤 3：迁移体积报告读取**
 
@@ -393,8 +393,8 @@ MCP resource、summary 和可视化页面统一使用 `before`、`plan`、`after
 运行：
 
 ```bash
-pnpm --filter @zero/uniapp-optimizer-inspector test
-pnpm --filter @zero/uniapp-optimizer-inspector build
+pnpm --filter @zero/wechat-optimizer-inspector test
+pnpm --filter @zero/wechat-optimizer-inspector build
 ```
 
 预期：报告、MCP、服务和可视化测试全部通过。
@@ -438,7 +438,7 @@ zero-wechat-analyze analyze \
 消费者配置改为：
 
 ```ts
-import Optimization, { createStrategy } from '@zero/uniapp-optimizer'
+import Optimization, { createStrategy } from '@zero/wechat-optimizer'
 
 const optimizerEnabled = process.env.ZERO_UNIAPP_OPTIMIZER !== 'false'
 
@@ -473,7 +473,7 @@ Optimization({
   "analyze:optimizer:before": "npx --no-install zero-wechat-analyze analyze --artifact-dir dist/build/mp-weixin --snapshot before",
   "analyze:optimizer:after": "npx --no-install zero-wechat-analyze analyze --artifact-dir dist/build/mp-weixin --snapshot after",
   "compare:optimizer": "npm run build:mp-weixin:before && npm run build:mp-weixin",
-  "inspect:optimizer": "zero-uni-inspect run"
+  "inspect:optimizer": "wechat-inspector-legacy run"
 }
 ```
 
@@ -496,14 +496,14 @@ after  = 优化后真实构建产物和包体积
 ```bash
 pnpm --filter @zero/wechat-artifact-analyzer test
 pnpm --filter @zero/wechat-artifact-analyzer build
-pnpm link:app -- --app-dir /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni --package @zero/uniapp-optimizer
-pnpm link:app -- --app-dir /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni --package @zero/uniapp-optimizer-inspector
+pnpm link:app -- --app-dir /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni --package @zero/wechat-optimizer
+pnpm link:app -- --app-dir /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni --package @zero/wechat-optimizer-inspector
 pnpm link:app -- --app-dir /Users/zerotower/Desktop/xiaoe-code/心理行业工程/wechat-app/psy-sdk-uni --package @zero/wechat-artifact-analyzer
 npm run compare:optimizer
 npm run inspect:optimizer
 ```
 
-预期：`npx --no-install zero-wechat-analyze` 和 `npx --no-install zero-uni-inspect` 均直接使用本地链接包，最终产物保持在 `dist/build/mp-weixin`。
+预期：`npx --no-install zero-wechat-analyze` 和 `npx --no-install wechat-inspector-legacy` 均直接使用本地链接包，最终产物保持在 `dist/build/mp-weixin`。
 
 ### 任务 6：全量校验和旧名清理
 
@@ -548,7 +548,7 @@ npm run inspect:optimizer -- --port 0
 预期：固定目录生成以下文件：
 
 ```text
-node_modules/.cache/zero-uniapp-optimizer/
+node_modules/.cache/zero-wechat-optimizer/
 ├── dependency-graph.before.json
 ├── dependency-graph.plan.json
 ├── dependency-graph.after.json

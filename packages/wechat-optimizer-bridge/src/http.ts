@@ -1,0 +1,211 @@
+import type { NormalizedStrategyDecision } from '@zero/wechat-optimizer-core'
+import type { EventEmitter } from 'node:events'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { AuthorizationManager } from './auth'
+import type { EditorSpawn } from './editor'
+import { Buffer } from 'node:buffer'
+import { createDiagnostics, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@zero/wechat-optimizer-core'
+import { EditorOpenError, openInEditor } from './editor'
+import { serveWebAsset } from './web'
+
+export interface BridgeHttpOptions {
+  root: string
+  auth: AuthorizationManager
+  allowedOrigins?: readonly string[]
+  source?: { allowRead?: readonly string[], allowOpen?: boolean, maxFileSize?: number }
+  events?: EventEmitter
+  spawn?: EditorSpawn
+  web?: { distDir: string }
+}
+
+export function createBridgeHttpHandler(options: BridgeHttpOptions) {
+  const allowedOrigins = options.allowedOrigins ?? []
+  return (request: IncomingMessage, response: ServerResponse) => {
+    const url = new URL(request.url ?? '/', 'http://bridge.local')
+    const origin = request.headers.origin
+    if (origin && !isAllowedOrigin(origin, allowedOrigins))
+      return sendJson(response, 403, { error: 'origin-not-allowed' })
+    if (origin)
+      response.setHeader('Access-Control-Allow-Origin', origin)
+    response.setHeader('Vary', 'Origin')
+    response.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+    if (request.method === 'OPTIONS')
+      return response.writeHead(204).end()
+    const authorized = options.auth.verify(readBearerToken(request.headers.authorization), origin)
+    const requireAuthorization = () => {
+      if (authorized)
+        return true
+      sendJson(response, 401, { error: 'authorization-required' })
+      return false
+    }
+
+    if (request.method === 'GET' && url.pathname === '/api/health') {
+      return sendJson(response, 200, {
+        service: 'wechat-inspector',
+        protocolVersion: '1',
+        authorization: options.auth.status(),
+        capabilities: {
+          project: true,
+          report: true,
+          sourceRead: true,
+          sourceOpen: options.source?.allowOpen !== false,
+        },
+      })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/authorization/status')
+      return sendJson(response, 200, options.auth.status())
+    if (request.method === 'POST' && url.pathname === '/api/authorization/request') {
+      const pending = options.auth.request()
+      options.events?.emit('authorization.requested', { code: pending.code, expiresAt: pending.expiresAt })
+      return sendJson(response, 200, { status: pending.status, expiresAt: pending.expiresAt })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/authorization/confirm') {
+      return readBody(request).then(({ code }) => {
+        const session = options.auth.confirm(typeof code === 'string' ? code : '', origin)
+        if (!session)
+          return sendJson(response, 401, { error: 'invalid-authorization-code' })
+        options.events?.emit('authorization.changed', { status: 'authorized', at: Date.now() })
+        return sendJson(response, 200, { status: 'authorized', ...session })
+      })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/authorization/revoke') {
+      if (!requireAuthorization())
+        return
+      options.auth.revoke()
+      options.events?.emit('authorization.changed', { status: 'revoked', at: Date.now() })
+      return sendJson(response, 200, { status: 'revoked' })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/project/manifest') {
+      const manifest = readProjectManifest(options.root)
+      return sendJson(response, 200, { ...manifest, project: { ...manifest.project, root: '.' }, authorization: options.auth.status() })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/project/package') {
+      return sendJson(response, 200, describeProjectPackage(options.root, { path: url.searchParams.get('path') ?? undefined, packageName: url.searchParams.get('packageName') ?? undefined }))
+    }
+    if (request.method === 'GET' && url.pathname === '/api/report/summary') {
+      const reports = loadOptimizerReports(options.root)
+      const summary = summarizeOptimizerReports(reports)
+      return sendJson(response, 200, {
+        stages: summary.stages,
+        availableStages: (['before', 'plan', 'after'] as const).filter(stage => reports[stage]),
+        decisions: reports.decisions.map(normalizeStrategyDecision).filter((decision): decision is NormalizedStrategyDecision => decision !== undefined),
+        sizeComparison: createPackageSizeComparison(reports) ?? null,
+        wechat: Boolean(reports.wechatAfter),
+      })
+    }
+    if (request.method === 'GET' && url.pathname.startsWith('/api/report/stage/')) {
+      const stage = url.pathname.slice('/api/report/stage/'.length)
+      if (!['before', 'plan', 'after'].includes(stage))
+        return sendJson(response, 404, { error: 'report-stage-not-found' })
+      const report = loadOptimizerReports(options.root)[stage as 'before' | 'plan' | 'after']
+      return report
+        ? sendJson(response, 200, createVisualizationStage(report, stage as 'before' | 'plan' | 'after'))
+        : sendJson(response, 404, { error: 'report-stage-not-found' })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/report/decisions') {
+      return sendJson(response, 200, { decisions: filterDecisions(loadOptimizerReports(options.root).decisions, url.searchParams) })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/diagnostics') {
+      const reports = loadOptimizerReports(options.root)
+      return sendJson(response, 200, createDiagnostics((reports.after?.diagnostics ?? []).flatMap(item => typeof item === 'object' && item ? [{ kind: 'report', context: item as Record<string, unknown> }] : [])))
+    }
+    if (request.method === 'GET' && url.pathname === '/api/config') {
+      if (!requireAuthorization())
+        return
+      const config = loadInspectorConfig({ root: options.root })
+      return sendJson(response, 200, { source: config.source, diagnostics: config.diagnostics, config: sanitizeConfigValue(config.config) })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/source/resolve') {
+      if (!requireAuthorization())
+        return
+      return sendJson(response, 200, resolveSourceLocation({ root: options.root, nodeId: url.searchParams.get('nodeId') ?? '', allowRead: options.source?.allowRead }))
+    }
+    if (request.method === 'GET' && url.pathname === '/api/source/read') {
+      if (!requireAuthorization())
+        return
+      try {
+        return sendJson(response, 200, readSourceFile({ root: options.root, path: url.searchParams.get('path') ?? '', startLine: toNumber(url.searchParams.get('startLine')), endLine: toNumber(url.searchParams.get('endLine')), allowRead: options.source?.allowRead, maxFileSize: options.source?.maxFileSize }))
+      }
+      catch (error) { return sendJson(response, error instanceof SourceAccessError ? error.statusCode : 400, { error: error instanceof Error ? error.message : String(error) }) }
+    }
+    if (request.method === 'POST' && url.pathname === '/api/source/open') {
+      if (!requireAuthorization())
+        return
+      if (options.source?.allowOpen === false)
+        return sendJson(response, 403, { error: 'source-open-disabled' })
+      return readBody(request).then(async (body) => {
+        try {
+          const location = resolveOpenLocation(options.root, body, options.source?.allowRead)
+          const result = await openInEditor({
+            root: options.root,
+            path: location.path,
+            line: typeof body.line === 'number' ? body.line : location.line,
+            column: typeof body.column === 'number' ? body.column : location.column,
+            mode: body.mode === 'vscode' || body.mode === 'system' ? body.mode : 'preferred',
+            allowRead: options.source?.allowRead,
+            spawn: options.spawn,
+          })
+          return sendJson(response, 200, result)
+        }
+        catch (error) {
+          const status = error instanceof SourceAccessError ? error.statusCode : error instanceof EditorOpenError ? 503 : 400
+          return sendJson(response, status, { error: error instanceof Error ? error.message : String(error) })
+        }
+      })
+    }
+    if (request.method === 'GET' && options.web && !url.pathname.startsWith('/api/') && url.pathname !== '/source') {
+      return serveWebAsset(response, options.web.distDir, url.pathname).then((served) => {
+        if (!served)
+          sendJson(response, 404, { error: 'not-found' })
+      })
+    }
+    return sendJson(response, 404, { error: 'not-found' })
+  }
+}
+
+function resolveOpenLocation(root: string, body: Record<string, unknown>, allowRead?: readonly string[]) {
+  if (typeof body.path === 'string' && body.path) {
+    return { path: body.path, line: undefined as number | undefined, column: undefined as number | undefined }
+  }
+  if (typeof body.nodeId === 'string' && body.nodeId) {
+    const resolved = resolveSourceLocation({ root, nodeId: body.nodeId, allowRead })
+    if (resolved.resolved)
+      return resolved.location
+    throw new SourceAccessError('READ_NOT_ALLOWED', `Unable to resolve source location: ${resolved.reason}`, 404)
+  }
+  throw new SourceAccessError('READ_NOT_ALLOWED', 'Provide either nodeId or path to open a source file.', 400)
+}
+
+function filterDecisions(decisions: readonly unknown[], params: URLSearchParams) {
+  const normalized = decisions
+    .map(normalizeStrategyDecision)
+    .filter((decision): decision is NormalizedStrategyDecision => decision !== undefined)
+  const filters = ['packageName', 'strategyName', 'status', 'subpackage'].map(key => ({ key, value: params.get(key) }))
+  return normalized.filter(decision => filters.every(({ key, value }) => !value || String(decision[key] ?? '') === value))
+}
+
+function sendJson(response: ServerResponse, status: number, body: unknown) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+  response.end(JSON.stringify(body))
+}
+function readBearerToken(value: string | undefined) {
+  return value?.startsWith('Bearer ') ? value.slice(7) : undefined
+}
+function toNumber(value: string | null) {
+  return value && Number.isFinite(Number(value)) ? Number(value) : undefined
+}
+function isAllowedOrigin(origin: string, patterns: readonly string[]) {
+  return patterns.some(pattern => new RegExp(`^${pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').replaceAll('*', '.*')}$`).test(origin))
+}
+async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = []
+  for await (const chunk of request)
+    chunks.push(Buffer.from(chunk))
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>
+  }
+  catch {
+    return {}
+  }
+}

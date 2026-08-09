@@ -2,9 +2,17 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-export const defaultPackageName = '@zero/uniapp-optimizer'
+export const defaultPackageName = '@zero/wechat-optimizer'
 
-export function parseArguments(argv) {
+export const knownWorkspacePackages = [
+  '@zero/wechat-optimizer-core',
+  '@zero/wechat-optimizer',
+  '@zero/wechat-optimizer-inspector',
+  '@zero/wechat-optimizer-bridge',
+  '@zero/wechat-optimizer-mcp',
+]
+
+export function parseArguments(argv, booleanFlags = []) {
   const options = {}
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index]
@@ -17,6 +25,13 @@ export function parseArguments(argv) {
 
     const separatorIndex = argument.indexOf('=')
     const key = separatorIndex === -1 ? argument.slice(2) : argument.slice(2, separatorIndex)
+    if (booleanFlags.includes(key)) {
+      if (separatorIndex !== -1) {
+        throw new Error(`Flag --${key} does not take a value`)
+      }
+      options[key] = true
+      continue
+    }
     const value = separatorIndex === -1 ? argv[++index] : argument.slice(separatorIndex + 1)
     if (!value || value.startsWith('--')) {
       throw new Error(`Missing value for --${key}`)
@@ -34,8 +49,8 @@ export function findWorkspacePackage(workspaceRoot, packageName) {
   const packagesRoot = path.join(workspaceRoot, 'packages')
   const packageDirectories = fs.existsSync(packagesRoot)
     ? fs.readdirSync(packagesRoot, { withFileTypes: true })
-      .filter(entry => entry.isDirectory())
-      .map(entry => path.join(packagesRoot, entry.name))
+        .filter(entry => entry.isDirectory())
+        .map(entry => path.join(packagesRoot, entry.name))
     : []
 
   for (const packageDirectory of packageDirectories) {
@@ -72,7 +87,8 @@ export function getPackageTarget(appDirectory, packageName) {
 
 export function getPackageBinLinks(appDirectory, packageInfo) {
   const bin = packageInfo.manifest.bin
-  if (!bin) return []
+  if (!bin)
+    return []
 
   const entries = typeof bin === 'string'
     ? [[packageInfo.manifest.name.split('/').at(-1), bin]]

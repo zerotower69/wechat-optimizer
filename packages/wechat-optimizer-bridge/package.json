@@ -1,0 +1,25 @@
+{
+  "name": "@zero/wechat-optimizer-bridge",
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Local HTTP and WebSocket bridge for uni-app optimizer inspector",
+  "author": { "name": "zerotower", "email": "zerotower@163.com" },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
+    "directory": "packages/wechat-optimizer-bridge"
+  },
+  "exports": { ".": { "types": "./dist/index.d.mts", "import": "./dist/index.mjs", "require": "./dist/index.cjs" } },
+  "bin": {
+    "wechat-inspector": "dist/cli.mjs"
+  },
+  "files": ["LICENSE", "README.md", "dist"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "scripts": { "build": "tsdown src/index.ts src/cli.ts --format esm,cjs --dts", "test": "vitest run" },
+  "dependencies": {
+    "@zero/wechat-optimizer-core": "workspace:*",
+    "@zero/wechat-optimizer-inspector-web": "workspace:*"
+  },
+  "devDependencies": { "@types/node": "^22.10.2", "tsdown": "^0.18.1", "typescript": "^5.7.3", "vitest": "^3.2.4" }
+}

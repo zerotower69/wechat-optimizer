@@ -201,7 +201,7 @@ pnpm link /Users/zerotower/Desktop/xiaoe-code/心理行业工程/packages/uniapp
 `pnpm link` 不会自动修改消费者的 import。当前 `psy-sdk-uni` 仍使用本地源码入口：
 
 ```ts
-import Optimization from './plugins/vite-uniapp-optimizer/src/index'
+import Optimization from './plugins/vite-wechat-optimizer/src/index'
 ```
 
 要验证发布包入口，需要单独增加一个可逆的测试入口切换：

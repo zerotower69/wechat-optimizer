@@ -19,8 +19,8 @@
 
 | 当前包名 | 新包名 | CLI |
 | --- | --- | --- |
-| `@uni-ku/bundle-optimizer` | `@zero/uniapp-optimizer` | 无 |
-| `@uni-ku/bundle-optimizer-inspector` | `@zero/uniapp-optimizer-inspector` | `zero-uni-inspect` |
+| `@uni-ku/bundle-optimizer` | `@zero/wechat-optimizer` | 无 |
+| `@uni-ku/bundle-optimizer-inspector` | `@zero/wechat-optimizer-inspector` | `wechat-inspector-legacy` |
 | `@uni-ku/uniapp-wechat-analyzer` | `@zero/wechat-artifact-analyzer` | `zero-wechat-analyze` |
 
 所有新发布包从 `1.0.0` 开始。不得发布 `@uni-ku/*` 的兼容、别名或转发包。
@@ -29,24 +29,24 @@
 
 ```text
 packages/uniapp-opmization
-→ packages/uniapp-optimizer
+→ packages/wechat-optimizer
 
 packages/bundle-optimizer
-→ packages/uniapp-optimizer
+→ packages/wechat-optimizer
 
 packages/bundle-optimizer-inspector
-→ packages/uniapp-optimizer-inspector
+→ packages/wechat-optimizer-inspector
 
 packages/uniapp-wechat-analyzer
 → packages/wechat-artifact-analyzer
 ```
 
-私有根包改为 `@zero/uniapp-optimizer-workspace`，并继续设置 `private: true`。
+私有根包改为 `@zero/wechat-optimizer-workspace`，并继续设置 `private: true`。
 
 ### 2.3 CLI
 
 ```bash
-zero-uni-inspect run
+wechat-inspector-legacy run
 zero-wechat-analyze analyze --artifact-dir dist/build/mp-weixin --snapshot after
 ```
 
@@ -59,7 +59,7 @@ zero-wechat-analyze analyze --artifact-dir dist/build/mp-weixin --snapshot after
 默认导出继续命名为 `Optimization`：
 
 ```ts
-import Optimization, { createStrategy } from '@zero/uniapp-optimizer'
+import Optimization, { createStrategy } from '@zero/wechat-optimizer'
 ```
 
 包名已经限定 uni-app 语境，因此不将入口改为更长的 `uniappOptimizer`。
@@ -217,12 +217,12 @@ dependencies: {
 插件报告目录固定为：
 
 ```text
-node_modules/.cache/zero-uniapp-optimizer
+node_modules/.cache/zero-wechat-optimizer
 ```
 
 不提供 `report.directory` 或等价配置，不支持业务项目修改该目录。
 
-`zero-uni-inspect` 不再接受 `--report-dir`，`zero-wechat-analyze` 不再接受 `--output`。两个 CLI 均以当前工作目录下的固定缓存目录读写报告；分析器使用 `--snapshot before | after` 选择体积报告文件。
+`wechat-inspector-legacy` 不再接受 `--report-dir`，`zero-wechat-analyze` 不再接受 `--output`。两个 CLI 均以当前工作目录下的固定缓存目录读写报告；分析器使用 `--snapshot before | after` 选择体积报告文件。
 
 ### 5.2 报告配置
 
@@ -279,7 +279,7 @@ inspect:optimizer
 - `build:mp-weixin:before` 设置 `ZERO_UNIAPP_OPTIMIZER=false`，只用于生成 `wechat-size.before.json`。
 - `analyze:optimizer:before` 与 `analyze:optimizer:after` 分别传入 `--snapshot before` 和 `--snapshot after`；不得指定自定义输出路径。
 - `compare:optimizer` 先执行 before 构建，再执行默认优化构建，最终 `dist/build/mp-weixin` 保留优化后的产物。
-- `inspect:optimizer` 使用 `zero-uni-inspect run` 启动本地只读页面。
+- `inspect:optimizer` 使用 `wechat-inspector-legacy run` 启动本地只读页面。
 - 上述命令不得上传 ZIP 或调用微信 CI；微信 CI 构建继续通过专用脚本显式执行。
 
 ## 7. 公开类型

@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "node_modules/.cache/zero-tsbuild/tsconfig.tsbuildinfo",
+    "types": ["node", "vitest/globals"],
+    "outDir": "node_modules/.cache/zero-tsbuild"
+  },
+  "include": ["src/**/*.ts", "package.json"],
+  "exclude": ["dist", "node_modules", "src/**/*.test.ts"]
+}

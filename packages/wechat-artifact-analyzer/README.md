@@ -10,16 +10,22 @@
 本包只负责分析已经生成的小程序产物。负责实际分包优化的插件是：
 
 ```text
-@zero/uniapp-optimizer
+@zero/wechat-optimizer
 ```
 
-负责依赖图可视化和 MCP 检查的是：
+负责依赖图可视化和线上 UI 的是：
 
 ```text
-@zero/uniapp-optimizer-inspector
+@zero/wechat-optimizer-inspector
 ```
 
-推荐流程是：先在 Vite 中配置 `@zero/uniapp-optimizer`，再使用本包生成 `before / after` 包体快照，最后使用 Inspector 对比结果。
+提供 MCP 工具、Resources 和 Prompt 的是独立包：
+
+```text
+@zero/wechat-optimizer-mcp
+```
+
+推荐流程是：先在 Vite 中配置 `@zero/wechat-optimizer`，再使用本包生成 `before / after` 包体快照，最后使用 Inspector 对比结果。
 
 ## 🚀 CLI
 
@@ -48,8 +54,8 @@ npx zero-wechat-analyze doctor
 报告固定写入：
 
 ```text
-node_modules/.cache/zero-uniapp-optimizer/wechat-size.before.json
-node_modules/.cache/zero-uniapp-optimizer/wechat-size.after.json
+node_modules/.cache/zero-wechat-optimizer/wechat-size.before.json
+node_modules/.cache/zero-wechat-optimizer/wechat-size.after.json
 ```
 
 ## 分析内容
@@ -72,5 +78,5 @@ node_modules/.cache/zero-uniapp-optimizer/wechat-size.after.json
 ```bash
 npm run build:mp-weixin:before
 npm run build:mp-weixin
-npx zero-uni-inspect run
+npx wechat-inspector-legacy run
 ```

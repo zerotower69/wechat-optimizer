@@ -1,19 +1,27 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import process from 'node:process'
 
 const publishedPackageDirectories = [
-  'packages/uniapp-optimizer',
-  'packages/uniapp-optimizer-inspector',
+  'packages/wechat-optimizer-core',
+  'packages/wechat-optimizer',
+  'packages/wechat-optimizer-bridge',
+  'packages/wechat-optimizer-inspector',
+  'packages/wechat-optimizer-inspector-web',
+  'packages/wechat-optimizer-mcp',
   'packages/wechat-artifact-analyzer',
 ]
 
-const semanticVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/
+const semanticVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Z-]+(?:\.[0-9A-Z-]+)*))?(?:\+([0-9A-Z-]+(?:\.[0-9A-Z-]+)*))?$/i
 
 const usage = [
   'Usage: pnpm version:packages <patch|minor|major|version>',
   '',
-  'Updates @zero/uniapp-optimizer, @zero/uniapp-optimizer-inspector,',
-  'and @zero/wechat-artifact-analyzer to the same version.',
+  'Updates @zero/wechat-optimizer-core, @zero/wechat-optimizer,',
+  '@zero/wechat-optimizer-bridge, @zero/wechat-optimizer-inspector,',
+  '@zero/wechat-optimizer-inspector-web, @zero/wechat-optimizer-mcp,',
+  'and @zero/wechat-artifact-analyzer',
+  'to the same version.',
   '',
   'Options:',
   '  --workspace-dir <path>  Use a different workspace directory.',

@@ -4,7 +4,7 @@
 
 **状态：** 已完成交互评审，待实现计划
 
-**范围：** `@zero/uniapp-optimizer-inspector-web` 的 Graph 分析页与 Graph 页面配置
+**范围：** `@zero/wechat-optimizer-inspector-web` 的 Graph 分析页与 Graph 页面配置
 
 ## 1. 背景与目标
 
