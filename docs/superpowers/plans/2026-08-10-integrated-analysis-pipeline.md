@@ -10,6 +10,35 @@
 
 ---
 
+## 执行进度
+
+**更新时间：** 2026-08-09
+
+| 任务 | 状态 | 当前文件进度 |
+| --- | --- | --- |
+| 任务 0 | 已完成 | Node Test ESLint 覆盖、5 个导入恢复、验证和提交均已完成 |
+| 任务 1-10 | 未开始 | 依赖任务 0 基线恢复 |
+
+基线证据：`pnpm build`、`pnpm typecheck`、全部包测试通过；`pnpm test:workspace-tools` 因 ESLint 自动将 `node:test` 改为 `vitest` 而失败。
+
+## 任务 0：恢复 Node Test 工作区脚本基线
+
+**文件：**
+- 修改：`eslint.config.mjs`。
+- 修改：`scripts/consumer-entry.test.mjs`、`link-app.test.mjs`、`pack-local-backup.test.mjs`、`version-packages.test.mjs`、`workspace-package-boundaries.test.mjs`。
+- 修改：`docs/superpowers/plans/2026-08-10-integrated-analysis-pipeline.md`。
+
+- [x] **步骤 1：复现基线失败**：运行 `pnpm test:workspace-tools`，确认 5 个测试文件均因 `vitest` 不提供 default export 而失败。
+- [x] **步骤 2：定位自动修复根因**：确认 `@antfu/eslint-config` 对测试文件启用了 `test/no-import-node-test`，`eslint --fix-dry-run` 会把 `node:test` 自动改回 `vitest`。
+- [x] **步骤 3：为 Node Test 脚本关闭冲突规则**：在 `eslint.config.mjs` 增加仅匹配 `scripts/*.test.mjs` 的覆盖，关闭 `test/no-import-node-test`，不影响各 package 内由 Vitest 执行的测试。
+- [x] **步骤 4：恢复 Node Test 导入并验证**：把 5 个脚本恢复为 `import test from 'node:test'`，运行 ESLint 后确认导入保持不变，再运行 `pnpm test:workspace-tools`、`pnpm typecheck` 和 `pnpm -r --if-present test`。
+- [x] **步骤 5：提交基线修复**
+
+```bash
+git add eslint.config.mjs scripts/*.test.mjs docs/superpowers/plans/2026-08-10-integrated-analysis-pipeline.md
+git commit -m "fix: preserve node test workspace scripts (task 0/10)"
+```
+
 ## 文件与职责锁定
 
 ### 创建

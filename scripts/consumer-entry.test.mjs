@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import test from 'vitest'
 import { getConsumerEntryStatePath, inspectConsumerEntry, restoreConsumerEntry, switchConsumerEntry } from './consumer-entry-utils.mjs'
 
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
