@@ -1,7 +1,12 @@
 import type { CustomAdapter, ProjectAdapter, ResolvedProjectAdapter } from './adapter'
 import type { AnalysisProject } from './project'
 import { assertValidAnalysisPlan } from './adapter'
+import { UniAppViteAdapter } from './adapters/uniapp-vite'
+import { WechatNativeAdapter } from './adapters/wechat-native'
 import { createDiagnostics } from './diagnostics'
+
+export { UniAppViteAdapter } from './adapters/uniapp-vite'
+export { WechatNativeAdapter } from './adapters/wechat-native'
 
 export interface ResolveProjectAdapterOptions {
   project: AnalysisProject
@@ -29,7 +34,8 @@ export function resolveProjectAdapter(options: ResolveProjectAdapterOptions): Re
     }
   }
 
-  const candidates = (options.builtInAdapters ?? []).flatMap((adapter) => {
+  const builtInAdapters = options.builtInAdapters ?? [UniAppViteAdapter, WechatNativeAdapter]
+  const candidates = builtInAdapters.flatMap((adapter) => {
     const detection = adapter.detect?.(options.project)
     if (!detection || detection.confidence <= 0)
       return []
