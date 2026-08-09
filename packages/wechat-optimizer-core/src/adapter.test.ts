@@ -114,3 +114,43 @@ it.each([
     ...(options.builtInAdapters ? { builtInAdapters: [invalidAdapter] } : {}),
   })).toThrow(/analysis plan/i)
 })
+
+it.each([
+  ['explicit', { explicitAdapter: true }],
+  ['custom', { customAdapter: true }],
+  ['builtin', { builtInAdapters: true }],
+] as const)('validates every plan created by the resolved %s adapter', (_source, options) => {
+  let createPlanCalls = 0
+  const statefulAdapter = defineProjectAdapter({
+    id: `stateful-${_source}`,
+    version: '1.0.0',
+    confidence: 1,
+    detect: () => ({ confidence: 1, reasons: ['test'] }),
+    createPlan: () => {
+      createPlanCalls += 1
+      if (createPlanCalls === 1)
+        return createPlan(`stateful-${_source}`)
+      return {
+        ...createPlan(`stateful-${_source}`),
+        stages: createPlan(`stateful-${_source}`).stages.map(stage => ({
+          ...stage,
+          command: { ...stage.command, shell: true },
+        })),
+      } as unknown as AnalysisPlan
+    },
+  })
+
+  const result = resolveProjectAdapter({
+    project,
+    ...(options.explicitAdapter ? { explicitAdapter: statefulAdapter } : {}),
+    ...(options.customAdapter ? { customAdapter: statefulAdapter } : {}),
+    ...(options.builtInAdapters ? { builtInAdapters: [statefulAdapter] } : {}),
+  })
+
+  expect(result.adapter).toEqual(expect.objectContaining({
+    id: statefulAdapter.id,
+    version: statefulAdapter.version,
+    detect: statefulAdapter.detect,
+  }))
+  expect(() => result.adapter?.createPlan(project)).toThrow(/analysis plan/i)
+})

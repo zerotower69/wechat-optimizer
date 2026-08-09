@@ -49,7 +49,7 @@ export function createProjectFingerprint(input: ProjectFingerprintInput): Projec
 
   const secretDigests: Record<string, string> = {}
   for (const [key, value] of Object.entries(input.environment ?? {})) {
-    if (SENSITIVE_KEY.test(key) && value !== undefined)
+    if (SENSITIVE_KEY.test(key))
       secretDigests[key] = digestValue(value)
   }
   if (input.privateKey) {
@@ -124,7 +124,7 @@ function sanitizeUnknown(value: unknown, key?: string, ancestors = new WeakSet<o
   if (value === null || typeof value === 'boolean' || typeof value === 'number')
     return value
   if (typeof value === 'bigint')
-    return `[bigint:${value.toString()}]`
+    return `[bigint:${digest(value.toString())}]`
   if (typeof value === 'function')
     return '[function]'
   if (typeof value === 'symbol')
@@ -168,5 +168,13 @@ function stableStringify(value: unknown, ancestors = new WeakSet<object>()): str
       ancestors.delete(value)
     }
   }
+  if (value === undefined)
+    return '[undefined]'
+  if (typeof value === 'bigint')
+    return `[bigint:${digest(value.toString())}]`
+  if (typeof value === 'function')
+    return '[function]'
+  if (typeof value === 'symbol')
+    return `[symbol:${digest(String(value))}]`
   return JSON.stringify(value)
 }

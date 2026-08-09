@@ -12,9 +12,8 @@ export interface ResolveProjectAdapterOptions {
 
 export function resolveProjectAdapter(options: ResolveProjectAdapterOptions): ResolvedProjectAdapter {
   if (options.explicitAdapter) {
-    assertValidAnalysisPlan(options.explicitAdapter.createPlan(options.project))
     return {
-      adapter: options.explicitAdapter,
+      adapter: protectAdapter(options.explicitAdapter, options.project),
       source: 'explicit',
       candidates: [options.explicitAdapter],
       diagnostics: [],
@@ -22,9 +21,8 @@ export function resolveProjectAdapter(options: ResolveProjectAdapterOptions): Re
   }
 
   if (options.customAdapter) {
-    assertValidAnalysisPlan(options.customAdapter.createPlan(options.project))
     return {
-      adapter: options.customAdapter,
+      adapter: protectAdapter(options.customAdapter, options.project),
       source: 'custom',
       candidates: [options.customAdapter],
       diagnostics: [],
@@ -55,16 +53,19 @@ export function resolveProjectAdapter(options: ResolveProjectAdapterOptions): Re
   }
 
   return {
-    adapter: validateAdapter(best[0].adapter, options.project),
+    adapter: protectAdapter(best[0].adapter, options.project),
     source: 'builtin',
     candidates: candidates.map(candidate => candidate.adapter),
     diagnostics: createDiagnostics(candidates.flatMap(candidate => candidate.diagnostics)),
   }
 }
 
-function validateAdapter(adapter: ProjectAdapter, project: AnalysisProject): ProjectAdapter {
+function protectAdapter(adapter: ProjectAdapter, project: AnalysisProject): ProjectAdapter {
   assertValidAnalysisPlan(adapter.createPlan(project))
-  return adapter
+  return {
+    ...adapter,
+    createPlan: project => assertValidAnalysisPlan(adapter.createPlan(project)),
+  }
 }
 
 export const selectProjectAdapter = resolveProjectAdapter

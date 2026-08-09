@@ -175,6 +175,50 @@ it('hashes every command argument and toolchain string without retaining plainte
   })
 })
 
+it('summarizes unsupported environment and toolchain values deterministically', () => {
+  const sensitiveSymbol = Symbol('toolchain-sensitive-symbol')
+  const sensitiveBigInt = 12345678901234567890n
+  const input = {
+    projectRoot: '/tmp/project',
+    files: [],
+    adapterId: 'custom',
+    adapterVersion: '1.0.0',
+    commandArguments: [],
+    environment: {
+      OPTIONAL: undefined,
+      API_TOKEN: undefined,
+    },
+    toolchain: {
+      optional: undefined,
+      callback: function toolchainSensitiveFunction() {},
+      symbol: sensitiveSymbol,
+      buildNumber: sensitiveBigInt,
+    },
+  }
+
+  const first = createProjectFingerprint(input)
+  const second = createProjectFingerprint(input)
+  const serialized = JSON.stringify(first)
+
+  expect(first).toEqual(second)
+  expect(first.environmentSummary).toEqual({
+    API_TOKEN: expect.stringMatching(/^[a-f0-9]{64}$/),
+    OPTIONAL: expect.stringMatching(/^[a-f0-9]{64}$/),
+  })
+  expect(first.secretDigests).toEqual({
+    API_TOKEN: expect.stringMatching(/^[a-f0-9]{64}$/),
+  })
+  expect(first.toolchain).toEqual({
+    buildNumber: expect.stringMatching(/^\[bigint:[a-f0-9]{64}\]$/),
+    callback: '[function]',
+    optional: '[undefined]',
+    symbol: expect.stringMatching(/^\[symbol:[a-f0-9]{64}\]$/),
+  })
+  expect(serialized).not.toContain('toolchain-sensitive-symbol')
+  expect(serialized).not.toContain('toolchainSensitiveFunction')
+  expect(serialized).not.toContain(sensitiveBigInt.toString())
+})
+
 it('rejects circular fingerprint metadata safely', () => {
   const toolchain: Record<string, unknown> = {}
   toolchain.self = toolchain
