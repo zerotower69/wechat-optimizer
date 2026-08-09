@@ -1,5 +1,5 @@
 export type DiagnosticLevel = 'info' | 'warning' | 'error'
-export type DiagnosticKind = 'virtual-module' | 'undefined-placement' | 'strategy-conflict' | 'source-mapping' | 'configuration' | (string & {})
+export type DiagnosticKind = 'virtual-module' | 'undefined-placement' | 'strategy-conflict' | 'source-mapping' | 'configuration' | 'adapter-conflict' | 'adapter-not-found' | (string & {})
 
 export interface DiagnosticInput {
   kind: DiagnosticKind

@@ -1,3 +1,5 @@
+import type { CustomAdapter } from './adapter'
+import type { BuildSettings } from './schema'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createJiti } from 'jiti'
@@ -36,8 +38,16 @@ export interface OptimizerConfig {
 
 export interface InspectorConfig {
   optimizer: OptimizerConfig
+  analysis?: AnalysisConfig
   source?: Record<string, unknown>
   bridge?: Record<string, unknown>
+}
+
+export interface AnalysisConfig {
+  adapter?: string
+  customAdapter?: CustomAdapter
+  build?: BuildSettings
+  options?: Record<string, unknown>
 }
 
 export interface ConfigDiagnostic {
@@ -148,6 +158,9 @@ function normalizeConfig(value: unknown): InspectorConfig {
   }
   if (config.source && typeof config.source === 'object') {
     normalized.source = config.source as Record<string, unknown>
+  }
+  if (config.analysis && typeof config.analysis === 'object') {
+    normalized.analysis = config.analysis as AnalysisConfig
   }
   if (config.bridge && typeof config.bridge === 'object') {
     normalized.bridge = config.bridge as Record<string, unknown>

@@ -33,6 +33,12 @@ export interface ProjectManifest {
   diagnostics: ProjectFieldDiagnostic[]
 }
 
+export interface AnalysisProject {
+  root: string
+  manifest?: unknown
+  packageManager?: PackageManager
+}
+
 interface PagesConfig {
   subPackages?: Array<{ root?: unknown }>
   subpackages?: Array<{ root?: unknown }>
