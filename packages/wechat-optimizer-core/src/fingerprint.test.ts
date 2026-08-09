@@ -90,12 +90,12 @@ it('sanitizes unknown command arguments and nested toolchain secrets determinist
   expect(serialized).not.toContain('nested-private-key')
   expect(serialized).not.toContain('nested-secret')
   expect(first.commandArguments).toEqual([
-    'build',
-    '--token',
     expect.stringMatching(/^[a-f0-9]{64}$/),
-    '--mode=production',
+    expect.stringMatching(/^[a-f0-9]{64}$/),
+    expect.stringMatching(/^[a-f0-9]{64}$/),
+    expect.stringMatching(/^[a-f0-9]{64}$/),
     {
-      nested: { value: 'safe-value' },
+      nested: { value: expect.stringMatching(/^[a-f0-9]{64}$/) },
       password: expect.stringMatching(/^[a-f0-9]{64}$/),
     },
   ])
@@ -103,10 +103,88 @@ it('sanitizes unknown command arguments and nested toolchain secrets determinist
     nested: {
       options: [
         { secret: expect.stringMatching(/^[a-f0-9]{64}$/) },
-        { value: 'safe-value' },
+        { value: expect.stringMatching(/^[a-f0-9]{64}$/) },
       ],
       privateKey: expect.stringMatching(/^[a-f0-9]{64}$/),
     },
-    node: '22.0.0',
+    node: expect.stringMatching(/^[a-f0-9]{64}$/),
   })
+})
+
+it('hashes every command argument and toolchain string without retaining plaintext', () => {
+  const input = {
+    projectRoot: '/tmp/project',
+    files: [],
+    adapterId: 'custom',
+    adapterVersion: '1.0.0',
+    commandArguments: [
+      '--password password-leak',
+      'argument with spaces',
+      '--mode=production',
+      { command: '--token token-leak' },
+    ],
+    toolchain: {
+      command: '--token token-leak',
+      nested: {
+        options: ['plain-toolchain-value', { password: 'nested-password-leak' }],
+      },
+      node: '22.0.0',
+    },
+  }
+
+  const first = createProjectFingerprint(input)
+  const second = createProjectFingerprint({
+    ...input,
+    toolchain: {
+      node: '22.0.0',
+      nested: {
+        options: ['plain-toolchain-value', { password: 'nested-password-leak' }],
+      },
+      command: '--token token-leak',
+    },
+  })
+  const serialized = JSON.stringify(first)
+
+  expect(first.hash).toBe(second.hash)
+  for (const plaintext of [
+    '--password password-leak',
+    'argument with spaces',
+    '--mode=production',
+    '--token token-leak',
+    'plain-toolchain-value',
+    'nested-password-leak',
+    '22.0.0',
+  ]) {
+    expect(serialized).not.toContain(plaintext)
+  }
+  expect(first.commandArguments).toEqual([
+    expect.stringMatching(/^[a-f0-9]{64}$/),
+    expect.stringMatching(/^[a-f0-9]{64}$/),
+    expect.stringMatching(/^[a-f0-9]{64}$/),
+    { command: expect.stringMatching(/^[a-f0-9]{64}$/) },
+  ])
+  expect(first.toolchain).toEqual({
+    command: expect.stringMatching(/^[a-f0-9]{64}$/),
+    nested: {
+      options: [
+        expect.stringMatching(/^[a-f0-9]{64}$/),
+        { password: expect.stringMatching(/^[a-f0-9]{64}$/) },
+      ],
+    },
+    node: expect.stringMatching(/^[a-f0-9]{64}$/),
+  })
+})
+
+it('rejects circular fingerprint metadata safely', () => {
+  const toolchain: Record<string, unknown> = {}
+  toolchain.self = toolchain
+
+  expect(() => createProjectFingerprint({
+    projectRoot: '/tmp/project',
+    files: [],
+    adapterId: 'custom',
+    adapterVersion: '1.0.0',
+    commandArguments: [],
+    toolchain,
+  })).toThrow(/circular/i)
 })

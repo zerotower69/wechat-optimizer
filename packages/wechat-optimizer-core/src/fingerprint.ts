@@ -111,51 +111,40 @@ function sortRecord(record: Readonly<Record<string, string>>): Record<string, st
 }
 
 function sanitizeCommandArguments(argumentsList: readonly unknown[]): unknown[] {
-  const sanitized: unknown[] = []
-  for (let index = 0; index < argumentsList.length; index++) {
-    const argument = argumentsList[index]
-    if (typeof argument === 'string' && argument.startsWith('--')) {
-      const separatorIndex = argument.indexOf('=')
-      const name = separatorIndex === -1 ? argument.slice(2) : argument.slice(2, separatorIndex)
-      if (SENSITIVE_KEY.test(name)) {
-        if (separatorIndex !== -1) {
-          sanitized.push(`${argument.slice(0, separatorIndex + 1)}${digestValue(argument.slice(separatorIndex + 1))}`)
-        }
-        else {
-          sanitized.push(argument)
-          if (index + 1 < argumentsList.length) {
-            sanitized.push(digestValue(argumentsList[++index]))
-          }
-        }
-        continue
-      }
-    }
-    sanitized.push(sanitizeUnknown(argument))
-  }
-  return sanitized
+  return argumentsList.map(argument => sanitizeUnknown(argument))
 }
 
-function sanitizeUnknown(value: unknown, key?: string): unknown {
+function sanitizeUnknown(value: unknown, key?: string, ancestors = new WeakSet<object>()): unknown {
   if (key && SENSITIVE_KEY.test(key))
     return digestValue(value)
   if (value === undefined)
     return '[undefined]'
-  if (value === null || typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number')
+  if (typeof value === 'string')
+    return digestValue(value)
+  if (value === null || typeof value === 'boolean' || typeof value === 'number')
     return value
   if (typeof value === 'bigint')
     return `[bigint:${value.toString()}]`
   if (typeof value === 'function')
     return '[function]'
   if (typeof value === 'symbol')
-    return `[symbol:${String(value)}]`
-  if (Array.isArray(value))
-    return value.map(item => sanitizeUnknown(item))
+    return `[symbol:${digestValue(String(value))}]`
   if (typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([entryKey, entryValue]) => [entryKey, sanitizeUnknown(entryValue, entryKey)]),
-    )
+    if (ancestors.has(value))
+      throw new TypeError('Circular fingerprint metadata is not supported')
+    ancestors.add(value)
+    try {
+      if (Array.isArray(value))
+        return value.map(item => sanitizeUnknown(item, undefined, ancestors))
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>)
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([entryKey, entryValue]) => [entryKey, sanitizeUnknown(entryValue, entryKey, ancestors)]),
+      )
+    }
+    finally {
+      ancestors.delete(value)
+    }
   }
   return `[${typeof value}]`
 }
@@ -164,12 +153,20 @@ function digestValue(value: unknown): string {
   return digest(typeof value === 'string' ? value : stableStringify(value))
 }
 
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value))
-    return `[${value.map(stableStringify).join(',')}]`
+function stableStringify(value: unknown, ancestors = new WeakSet<object>()): string {
   if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right))
-    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`).join(',')}}`
+    if (ancestors.has(value))
+      throw new TypeError('Circular fingerprint metadata is not supported')
+    ancestors.add(value)
+    try {
+      if (Array.isArray(value))
+        return `[${value.map(item => stableStringify(item, ancestors)).join(',')}]`
+      const entries = Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right))
+      return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item, ancestors)}`).join(',')}}`
+    }
+    finally {
+      ancestors.delete(value)
+    }
   }
   return JSON.stringify(value)
 }
