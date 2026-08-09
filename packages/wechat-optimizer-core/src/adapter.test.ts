@@ -1,6 +1,6 @@
 import type { AnalysisPlan, ProjectAdapter } from './index'
 import { expect, it } from 'vitest'
-import { defineAnalysisPlan, defineProjectAdapter, resolveProjectAdapter } from './index'
+import { defineAnalysisPlan, defineProjectAdapter, resolveProjectAdapter, validateAnalysisPlan } from './index'
 
 const project = { root: '/tmp/project', manifest: {} }
 
@@ -81,4 +81,36 @@ it('returns a conflict diagnostic for tied candidates', () => {
   expect(result.diagnostics).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: 'adapter-conflict', level: 'error' }),
   ]))
+})
+
+it('exposes diagnostics for malformed analysis plans', () => {
+  const invalidPlan = { ...createPlan('invalid'), stages: [createPlan('invalid').stages[0]] }
+
+  expect(validateAnalysisPlan(invalidPlan)).toEqual(expect.arrayContaining([
+    expect.objectContaining({ kind: 'analysis-plan-invalid', level: 'error' }),
+  ]))
+})
+
+it.each([
+  ['explicit', { explicitAdapter: true }],
+  ['custom', { customAdapter: true }],
+  ['builtin', { builtInAdapters: true }],
+] as const)('validates %s adapter plans at runtime', (_source, options) => {
+  const invalidAdapter = defineProjectAdapter({
+    id: `invalid-${_source}`,
+    version: '1.0.0',
+    confidence: 1,
+    detect: () => ({ confidence: 1, reasons: ['test'] }),
+    createPlan: () => ({
+      ...createPlan(`invalid-${_source}`),
+      stages: [{ ...createPlan(`invalid-${_source}`).stages[0], command: { executable: 'sh', args: ['-c', 'unsafe'], shell: true } }],
+    } as AnalysisPlan),
+  })
+
+  expect(() => resolveProjectAdapter({
+    project,
+    ...(options.explicitAdapter ? { explicitAdapter: invalidAdapter } : {}),
+    ...(options.customAdapter ? { customAdapter: invalidAdapter } : {}),
+    ...(options.builtInAdapters ? { builtInAdapters: [invalidAdapter] } : {}),
+  })).toThrow(/analysis plan/i)
 })

@@ -1,5 +1,6 @@
 import type { CustomAdapter, ProjectAdapter, ResolvedProjectAdapter } from './adapter'
 import type { AnalysisProject } from './project'
+import { assertValidAnalysisPlan } from './adapter'
 import { createDiagnostics } from './diagnostics'
 
 export interface ResolveProjectAdapterOptions {
@@ -11,6 +12,7 @@ export interface ResolveProjectAdapterOptions {
 
 export function resolveProjectAdapter(options: ResolveProjectAdapterOptions): ResolvedProjectAdapter {
   if (options.explicitAdapter) {
+    assertValidAnalysisPlan(options.explicitAdapter.createPlan(options.project))
     return {
       adapter: options.explicitAdapter,
       source: 'explicit',
@@ -20,6 +22,7 @@ export function resolveProjectAdapter(options: ResolveProjectAdapterOptions): Re
   }
 
   if (options.customAdapter) {
+    assertValidAnalysisPlan(options.customAdapter.createPlan(options.project))
     return {
       adapter: options.customAdapter,
       source: 'custom',
@@ -52,11 +55,16 @@ export function resolveProjectAdapter(options: ResolveProjectAdapterOptions): Re
   }
 
   return {
-    adapter: best[0].adapter,
+    adapter: validateAdapter(best[0].adapter, options.project),
     source: 'builtin',
     candidates: candidates.map(candidate => candidate.adapter),
     diagnostics: createDiagnostics(candidates.flatMap(candidate => candidate.diagnostics)),
   }
+}
+
+function validateAdapter(adapter: ProjectAdapter, project: AnalysisProject): ProjectAdapter {
+  assertValidAnalysisPlan(adapter.createPlan(project))
+  return adapter
 }
 
 export const selectProjectAdapter = resolveProjectAdapter

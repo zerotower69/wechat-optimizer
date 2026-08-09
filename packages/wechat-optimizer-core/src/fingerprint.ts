@@ -12,7 +12,7 @@ export interface ProjectFingerprintInput {
   files: readonly (string | FingerprintFile)[]
   adapterId: string
   adapterVersion: string
-  commandArguments: readonly string[]
+  commandArguments: readonly unknown[]
   environment?: Readonly<Record<string, unknown>>
   toolchain?: Readonly<Record<string, unknown>>
   privateKey?: string | FingerprintFile
@@ -26,14 +26,14 @@ export interface ProjectFingerprint {
   fileDigests: Readonly<Record<string, string>>
   adapterId: string
   adapterVersion: string
-  commandArguments: readonly string[]
+  commandArguments: readonly unknown[]
   environmentSummary: Readonly<Record<string, string>>
   toolchain: Readonly<Record<string, unknown>>
   secretDigests: Readonly<Record<string, string>>
 }
 
 const EXCLUDED_SEGMENTS = new Set(['.cache', '.temp', '.tmp', 'cache', 'dist', 'tmp', 'temp'])
-const SENSITIVE_KEY = /token|password|passwd|secret|private.?key/i
+const SENSITIVE_KEY = /token|password|passwd|secret|private.?key|api.?key|credential|authorization/i
 
 export function createProjectFingerprint(input: ProjectFingerprintInput): ProjectFingerprint {
   const projectRoot = path.resolve(input.projectRoot)
@@ -50,7 +50,7 @@ export function createProjectFingerprint(input: ProjectFingerprintInput): Projec
   const secretDigests: Record<string, string> = {}
   for (const [key, value] of Object.entries(input.environment ?? {})) {
     if (SENSITIVE_KEY.test(key) && value !== undefined)
-      secretDigests[key] = digest(String(value))
+      secretDigests[key] = digestValue(value)
   }
   if (input.privateKey) {
     const privateKey = typeof input.privateKey === 'string' ? { path: input.privateKey } : input.privateKey
@@ -60,7 +60,7 @@ export function createProjectFingerprint(input: ProjectFingerprintInput): Projec
   }
 
   const environmentSummary = Object.fromEntries(
-    Object.entries(input.environment ?? {}).sort(([left], [right]) => left.localeCompare(right)).map(([key, value]) => [key, digest(String(value))]),
+    Object.entries(input.environment ?? {}).sort(([left], [right]) => left.localeCompare(right)).map(([key, value]) => [key, digestValue(value)]),
   )
   const fingerprint = {
     version: 1 as const,
@@ -69,9 +69,9 @@ export function createProjectFingerprint(input: ProjectFingerprintInput): Projec
     fileDigests: sortRecord(fileDigests),
     adapterId: input.adapterId,
     adapterVersion: input.adapterVersion,
-    commandArguments: [...input.commandArguments],
+    commandArguments: sanitizeCommandArguments(input.commandArguments),
     environmentSummary,
-    toolchain: sortUnknownRecord(input.toolchain ?? {}),
+    toolchain: sanitizeUnknown(input.toolchain ?? {}) as Readonly<Record<string, unknown>>,
     secretDigests: sortRecord(secretDigests),
   }
   return { ...fingerprint, hash: digest(stableStringify(fingerprint)) }
@@ -110,8 +110,58 @@ function sortRecord(record: Readonly<Record<string, string>>): Record<string, st
   return Object.fromEntries(Object.entries(record).sort(([left], [right]) => left.localeCompare(right)))
 }
 
-function sortUnknownRecord(record: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(record).sort(([left], [right]) => left.localeCompare(right)))
+function sanitizeCommandArguments(argumentsList: readonly unknown[]): unknown[] {
+  const sanitized: unknown[] = []
+  for (let index = 0; index < argumentsList.length; index++) {
+    const argument = argumentsList[index]
+    if (typeof argument === 'string' && argument.startsWith('--')) {
+      const separatorIndex = argument.indexOf('=')
+      const name = separatorIndex === -1 ? argument.slice(2) : argument.slice(2, separatorIndex)
+      if (SENSITIVE_KEY.test(name)) {
+        if (separatorIndex !== -1) {
+          sanitized.push(`${argument.slice(0, separatorIndex + 1)}${digestValue(argument.slice(separatorIndex + 1))}`)
+        }
+        else {
+          sanitized.push(argument)
+          if (index + 1 < argumentsList.length) {
+            sanitized.push(digestValue(argumentsList[++index]))
+          }
+        }
+        continue
+      }
+    }
+    sanitized.push(sanitizeUnknown(argument))
+  }
+  return sanitized
+}
+
+function sanitizeUnknown(value: unknown, key?: string): unknown {
+  if (key && SENSITIVE_KEY.test(key))
+    return digestValue(value)
+  if (value === undefined)
+    return '[undefined]'
+  if (value === null || typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number')
+    return value
+  if (typeof value === 'bigint')
+    return `[bigint:${value.toString()}]`
+  if (typeof value === 'function')
+    return '[function]'
+  if (typeof value === 'symbol')
+    return `[symbol:${String(value)}]`
+  if (Array.isArray(value))
+    return value.map(item => sanitizeUnknown(item))
+  if (typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([entryKey, entryValue]) => [entryKey, sanitizeUnknown(entryValue, entryKey)]),
+    )
+  }
+  return `[${typeof value}]`
+}
+
+function digestValue(value: unknown): string {
+  return digest(typeof value === 'string' ? value : stableStringify(value))
 }
 
 function stableStringify(value: unknown): string {
