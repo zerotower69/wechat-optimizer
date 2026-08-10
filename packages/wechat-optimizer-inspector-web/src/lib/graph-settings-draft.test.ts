@@ -1,5 +1,6 @@
 // src/lib/graph-settings-draft.test.ts
 import { describe, expect, it } from 'vitest'
+import { reactive } from 'vue'
 import { defaultGraphPreferences } from './graph-preferences'
 import {
   commitDraft,
@@ -72,5 +73,16 @@ describe('maxNodesWarning', () => {
     expect(maxNodesWarning(prefs)).toBeUndefined()
     prefs.maxVisibleNodes = 201
     expect(maxNodesWarning(prefs)).toBe('high-load')
+  })
+})
+
+describe('reactive proxy tolerance', () => {
+  it('accepts reactive preferences and settings without DataCloneError', () => {
+    const settings = createSettingsDraft(reactive(modifiedPrefs()))
+    expect(isDraftDirty(settings)).toBe(false)
+    expect(settings.draft.palette.npm).toBe('#123456')
+    const restored = restoreTabDefaults(reactive(settings), 'graph')
+    expect(restored.draft.maxVisibleNodes).toBe(160)
+    expect(commitDraft(reactive(settings)).maxVisibleNodes).toBe(300)
   })
 })
