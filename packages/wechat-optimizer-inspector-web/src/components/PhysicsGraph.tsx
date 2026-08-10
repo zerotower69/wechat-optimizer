@@ -44,6 +44,12 @@ const FILE_TYPE_GLYPH: Record<string, string> = {
   other: '·',
 }
 
+export interface PhysicsGraphExposed {
+  focusNode: (nodeId: string) => void
+  getPositions: () => Record<string, NetworkPosition>
+  getCanvas: () => HTMLCanvasElement | undefined
+}
+
 export default defineComponent({
   name: 'PhysicsGraph',
   props: {

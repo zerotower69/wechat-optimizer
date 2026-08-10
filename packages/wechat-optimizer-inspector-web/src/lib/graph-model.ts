@@ -107,7 +107,7 @@ export function createGraphViewModel(stage: GraphStageReport, options: GraphView
   }
 }
 
-function createExplorerGroups(nodes: readonly GraphStageNode[]): ExplorerGroup[] {
+export function createExplorerGroups(nodes: readonly GraphStageNode[]): ExplorerGroup[] {
   const buckets = new Map<ExplorerKind, Map<string, number>>([
     ['main', new Map()],
     ['subpackage', new Map()],

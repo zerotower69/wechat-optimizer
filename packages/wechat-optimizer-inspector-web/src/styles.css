@@ -287,3 +287,71 @@ button.btn.secondary:hover { background: var(--bg-panel-alt); }
   .overview-visuals { grid-template-columns: 1fr; }.impact-row { grid-template-columns: 90px 1fr; }.impact-row > b { display: none; }
   .analysis-workspace { display: block; }.explorer-panel { border-right: 0; border-bottom: 1px solid var(--border); }.explorer-tree { max-height: 180px; }.dependency-graph { min-height: 560px; }.analysis-title { display: none; }
 }
+
+/* ===== Flexible dependency graph ===== */
+.physics-graph { position: relative; flex: 1; min-width: 0; min-height: 420px; overflow: hidden; background: #101821; }
+.physics-graph-canvas { position: absolute; inset: 0; }
+.physics-graph-overlay { position: absolute; inset: 0; pointer-events: none; }
+.graph-card { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; border: 1px solid #243544; border-radius: 8px; }
+.graph-canvas-wrap { position: relative; display: flex; flex: 1; min-height: 420px; }
+.graph-truncation-note { margin: 0; padding: 6px 12px; font-size: 12px; color: #d7a84d; background: #182431; border-top: 1px solid #243544; }
+.graph-notice { position: fixed; right: 16px; bottom: 16px; z-index: 60; padding: 8px 12px; font-size: 12px; color: #e4edf5; background: #1c3040; border: 1px solid #44586c; border-radius: 6px; }
+
+.graph-tooltip { position: absolute; z-index: 30; max-width: 280px; padding: 8px 10px; font-size: 12px; color: #e4edf5; pointer-events: none; background: #182431; border: 1px solid #44586c; border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.graph-tooltip dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 6px 0; }
+.graph-tooltip dt { color: #91a2b3; }
+.graph-tooltip dd { margin: 0; }
+.graph-tooltip-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.tag { display: inline-flex; align-items: center; padding: 1px 6px; font-size: 10px; color: #e4edf5; background: #1c3040; border: 1px solid #44586c; border-radius: 999px; }
+.tag.source.source { color: #5aa7ff; border-color: #5aa7ff; }
+.tag.source.npm { color: #e57373; border-color: #e57373; }
+.tag.source.chunk { color: #b48cff; border-color: #b48cff; }
+.tag.source.virtual { color: #9aa7b4; border-color: #9aa7b4; }
+.tag.source.asset { color: #f0a05a; border-color: #f0a05a; }
+.tag.source.unresolved { color: #8b98a5; border-color: #8b98a5; border-style: dashed; }
+.tag.status.conflict { color: #e57373; border-color: #e57373; }
+.tag.status.moved { color: #b48cff; border-color: #b48cff; }
+.tag.status.duplicate { color: #d7a84d; border-color: #d7a84d; }
+.tag.status.entry { color: #4bd28a; border-color: #4bd28a; }
+.tag.status.retained { color: #91a2b3; border-color: #91a2b3; }
+.tag.status.skipped { color: #8b98a5; border-color: #8b98a5; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+
+.settings-modal-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(8, 12, 17, 0.66); }
+.settings-modal { display: flex; flex-direction: column; width: min(640px, 100%); max-height: calc(100vh - 48px); padding: 20px 24px; overflow: auto; background: #141e29; border: 1px solid #2c3f52; border-radius: 10px; }
+.settings-modal header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.settings-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.settings-tabs button { padding: 6px 14px; color: #91a2b3; cursor: pointer; background: transparent; border: 1px solid transparent; border-radius: 6px; }
+.settings-tabs button.active { color: #e4edf5; background: #1c3040; border-color: #44586c; }
+.settings-pane { display: flex; flex-direction: column; gap: 12px; min-height: 180px; }
+.settings-pane label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #91a2b3; }
+.settings-pane input[type="number"], .settings-pane select { padding: 6px 8px; color: #e4edf5; background: #101821; border: 1px solid #2c3f52; border-radius: 6px; }
+.settings-pane .check-row { flex-direction: row; align-items: center; gap: 8px; }
+.palette-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.palette-grid label { flex-direction: row; align-items: center; justify-content: space-between; }
+.palette-grid input[type="color"] { width: 42px; height: 26px; padding: 0; background: transparent; border: 1px solid #2c3f52; border-radius: 4px; }
+.settings-warning { margin: 0; font-size: 12px; color: #d7a84d; }
+.settings-modal footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.settings-modal .flex-gap { flex: 1; }
+.split-button { position: relative; display: inline-flex; }
+.split-button > button { padding: 6px 10px; color: #e4edf5; cursor: pointer; background: #1c3040; border: 1px solid #44586c; }
+.split-button > button:first-child { border-radius: 6px 0 0 6px; }
+.split-button > button:nth-child(2) { border-left: none; border-radius: 0 6px 6px 0; }
+.split-menu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 10; margin: 0; padding: 4px; list-style: none; background: #182431; border: 1px solid #44586c; border-radius: 6px; }
+.split-menu button { width: 100%; padding: 6px 10px; text-align: left; cursor: pointer; background: transparent; border: none; border-radius: 4px; color: #e4edf5; }
+.split-menu button:hover { background: #1c3040; }
+.confirm-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; font-size: 12px; background: #2a1f14; border: 1px solid #d99a2b; border-radius: 6px; }
+.confirm-strip button { padding: 4px 10px; color: #f6c453; cursor: pointer; background: transparent; border: 1px solid #d99a2b; border-radius: 4px; }
+.confirm-strip button.secondary { color: #91a2b3; border-color: #44586c; }
+
+.panel-actions { display: flex; gap: 8px; margin: 10px 0; }
+.relation-row { display: flex; align-items: center; gap: 6px; }
+.relation-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.locate-btn { flex: none; padding: 2px 8px; font-size: 11px; color: #e4edf5; cursor: pointer; background: #1c3040; border: 1px solid #44586c; border-radius: 4px; }
+.locate-btn:disabled { cursor: default; opacity: 0.5; }
+.focus-hint { font-size: 12px; color: #91a2b3; }
+
+@media (prefers-reduced-motion: reduce) {
+  .physics-graph * { animation: none !important; transition: none !important; }
+}

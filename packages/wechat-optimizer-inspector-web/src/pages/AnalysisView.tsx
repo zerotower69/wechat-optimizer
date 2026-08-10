@@ -1,15 +1,34 @@
+// src/pages/AnalysisView.tsx
 import type { AnalysisStage, AnalysisStageBundle } from '@zero/wechat-optimizer-inspector/client'
 import type { DiagnosticRow } from '../components/DiagnosticsList'
+import type { HoverPayload, PhysicsGraphExposed } from '../components/PhysicsGraph'
+import type { SemanticGraph } from '../lib/graph-adapter'
 import type { GraphStageReport } from '../lib/graph-model'
+import type { GraphPreferences } from '../lib/graph-preferences'
 import type { StrategyDecisionInput } from '../lib/node-decisions'
 import { loadAnalysisBundle } from '@zero/wechat-optimizer-inspector/client'
-import { computed, defineComponent, onMounted, ref, watch } from 'vue'
-import DependencyGraph from '../components/DependencyGraph'
+import { computed, defineComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import DiagnosticsList from '../components/DiagnosticsList'
 import GraphSelectionPanel from '../components/GraphSelectionPanel'
+import GraphSettingsModal from '../components/GraphSettingsModal'
+import GraphTooltip from '../components/GraphTooltip'
 import PackageExplorer from '../components/PackageExplorer'
-import { createGraphViewModel } from '../lib/graph-model'
+import PhysicsGraph from '../components/PhysicsGraph'
+import { applyMovedVerification, createSemanticGraph } from '../lib/graph-adapter'
+import { buildSvgSnapshot, downloadBlob, exportCanvasPng } from '../lib/graph-export'
+import { createGraphFocusController } from '../lib/graph-focus'
+import { createRelationIndex } from '../lib/graph-index'
+import { createExplorerGroups } from '../lib/graph-model'
+import { getPhysicsOptions, resolveAnimation, toVisPhysicsOptions } from '../lib/graph-physics'
+import {
+  defaultGraphPreferences,
+  deriveProjectKey,
+  loadStoredPreferences,
+  saveStoredPreferences,
+} from '../lib/graph-preferences'
+import { computeVisibleNodeIds, visibleEdges } from '../lib/graph-visibility'
 import { selectNodeDecisions } from '../lib/node-decisions'
+import { createVisNetworkFactory } from '../lib/vis-network-factory'
 import { useBridge } from '../state/bridge'
 import { useSourceModal } from '../state/source-modal'
 
@@ -24,16 +43,27 @@ export default defineComponent({
   setup() {
     const bridge = useBridge()
     const modal = useSourceModal()
+    const focus = createGraphFocusController()
+    const networkFactory = createVisNetworkFactory()
 
     const stage = ref<AnalysisStage>('after')
     const bundle = ref<AnalysisStageBundle>()
+    const semanticGraph = ref<SemanticGraph>()
     const loading = ref(false)
     const error = ref<string>()
 
     const explorerQuery = ref('')
     const selectedGroup = ref('')
-    const selectedNodeId = ref('')
+    const prefs = ref<GraphPreferences>(defaultGraphPreferences())
+    const projectKey = ref('default')
+    const settingsOpen = ref(false)
+    const hover = ref<HoverPayload>()
+    const notice = ref<string>()
+    const systemReducedMotion = ref(false)
+    const physicsGraphRef = ref<InstanceType<typeof PhysicsGraph>>()
+    const graphCardRef = ref<HTMLElement>()
     let refreshSequence = 0
+    let noticeTimer: ReturnType<typeof setTimeout> | undefined
 
     const refresh = async () => {
       if (bridge.state.phase !== 'ready')
@@ -43,20 +73,47 @@ export default defineComponent({
       loading.value = true
       error.value = undefined
       try {
-        const nextBundle = await loadAnalysisBundle(bridge.ensureApp().client, requestedStage)
+        const client = bridge.ensureApp().client
+        const nextBundle = await loadAnalysisBundle(client, requestedStage)
         if (sequence !== refreshSequence || requestedStage !== stage.value)
           return
+        let resolvedBundle = nextBundle
         if (!nextBundle.availableStages.includes(requestedStage) && nextBundle.availableStages.length > 0) {
           const fallbackStage = nextBundle.availableStages[nextBundle.availableStages.length - 1]
-          const fallbackBundle = await loadAnalysisBundle(bridge.ensureApp().client, fallbackStage)
+          const fallbackBundle = await loadAnalysisBundle(client, fallbackStage)
           if (sequence !== refreshSequence || stage.value !== requestedStage)
             return
           stage.value = fallbackStage
-          bundle.value = fallbackBundle
+          resolvedBundle = fallbackBundle
         }
-        else {
-          bundle.value = nextBundle
+        bundle.value = resolvedBundle
+        const report = resolvedBundle.report as unknown as GraphStageReport | undefined
+        let before: GraphStageReport | undefined
+        if (resolvedBundle.stage !== 'before') {
+          const beforeBundle = await loadAnalysisBundle(client, 'before').catch(() => undefined)
+          before = beforeBundle?.report as unknown as GraphStageReport | undefined
         }
+        if (sequence !== refreshSequence)
+          return
+        if (!report || !Array.isArray(report.nodes) || !Array.isArray(report.links)) {
+          semanticGraph.value = undefined
+          return
+        }
+        const decisions = (resolvedBundle.decisions ?? []) as unknown as StrategyDecisionInput[]
+        const graph = createSemanticGraph({ report, beforeReport: before, decisions })
+        semanticGraph.value = graph
+        void applyMovedVerification(graph, async (nodeId) => {
+          try {
+            const resolved = await client.resolveSource(nodeId) as { resolved: boolean }
+            return resolved.resolved
+          }
+          catch {
+            return false
+          }
+        }).then((verified) => {
+          if (sequence === refreshSequence && semanticGraph.value === graph)
+            semanticGraph.value = verified
+        })
       }
       catch (refreshError) {
         if (sequence !== refreshSequence)
@@ -69,35 +126,134 @@ export default defineComponent({
       }
     }
 
-    const graphModel = computed(() => {
-      const report = bundle.value?.report as unknown as GraphStageReport | undefined
-      if (!report || !Array.isArray(report.nodes) || !Array.isArray(report.links))
-        return undefined
-      return createGraphViewModel(report, {
+    const relationIndex = computed(() => createRelationIndex(semanticGraph.value?.edges ?? []))
+    const animation = computed(() => resolveAnimation(prefs.value, systemReducedMotion.value))
+    const physicsOptions = computed(() => toVisPhysicsOptions(getPhysicsOptions(prefs.value.physicsPreset)))
+    const visibility = computed(() => {
+      const graph = semanticGraph.value
+      if (!graph)
+        return { visibleNodeIds: new Set<string>(), truncated: false }
+      return computeVisibleNodeIds({
+        graph,
+        index: relationIndex.value,
         selectedGroup: selectedGroup.value,
-        selectedNodeId: selectedNodeId.value,
         query: explorerQuery.value,
+        focusedNodeId: focus.state.value.focusedNodeId,
+        pinnedNodeId: focus.state.value.pinnedNodeId,
+        locatedNodeId: focus.state.value.locatedNodeId,
+        maxVisibleNodes: prefs.value.maxVisibleNodes,
       })
     })
-    const selectedNode = computed(() => graphModel.value?.nodes.find(node => node.id === selectedNodeId.value))
-    const selectedNodeDecisions = computed(() => selectNodeDecisions(
-      selectedNode.value,
+    const visibleNodes = computed(() =>
+      (semanticGraph.value?.nodes ?? []).filter(node => visibility.value.visibleNodeIds.has(node.id)))
+    const visibleEdgeList = computed(() => visibleEdges(semanticGraph.value?.edges ?? [], visibility.value.visibleNodeIds))
+    const pinnedNode = computed(() => semanticGraph.value?.nodeIndex.get(focus.state.value.pinnedNodeId))
+    const hoveredNode = computed(() => semanticGraph.value?.nodeIndex.get(hover.value?.nodeId ?? ''))
+    const pinnedDecisions = computed(() => selectNodeDecisions(
+      pinnedNode.value,
       (bundle.value?.decisions ?? []) as unknown as StrategyDecisionInput[],
     ))
+    const explorerGroups = computed(() => {
+      const report = bundle.value?.report as unknown as GraphStageReport | undefined
+      return report && Array.isArray(report.nodes) ? createExplorerGroups(report.nodes) : []
+    })
+    const relations = computed(() => ({
+      inbound: relationIndex.value.inboundOf(focus.state.value.pinnedNodeId),
+      outbound: relationIndex.value.outboundOf(focus.state.value.pinnedNodeId),
+    }))
 
-    watch(graphModel, (model) => {
-      if (!model)
+    const showNotice = (message: string) => {
+      notice.value = message
+      if (noticeTimer)
+        clearTimeout(noticeTimer)
+      noticeTimer = setTimeout(() => {
+        notice.value = undefined
+      }, 4000)
+    }
+    const graphApi = () => physicsGraphRef.value as unknown as PhysicsGraphExposed | undefined
+
+    const onPin = (nodeId: string) => {
+      focus.dispatch({ type: 'pin', nodeId })
+    }
+    const onHover = (payload: HoverPayload | undefined) => {
+      hover.value = payload
+      if (payload)
+        focus.dispatch({ type: 'hover', nodeId: payload.nodeId })
+      else
+        focus.dispatch({ type: 'clear-hover' })
+    }
+    const onLocate = (nodeId: string) => {
+      const graph = semanticGraph.value
+      if (!graph || !graph.nodeIndex.has(nodeId)) {
+        showNotice('定位目标在当前阶段不存在。')
         return
-      if (!selectedGroup.value || !model.groups.some(group => group.items.some(item => item.key === selectedGroup.value))) {
-        selectedGroup.value = model.selectedGroup
       }
-      if (!selectedNodeId.value || !model.nodes.some(node => node.id === selectedNodeId.value)) {
-        selectedNodeId.value = model.nodes.find(node => !node.dimmed)?.id ?? model.nodes[0]?.id ?? ''
+      focus.dispatch({ type: 'locate', nodeId })
+      graphApi()?.focusNode(nodeId)
+    }
+    const onFocusNode = (nodeId: string) => {
+      focus.dispatch({ type: 'focus', nodeId })
+    }
+    const onSaveSettings = (next: GraphPreferences) => {
+      prefs.value = next
+      saveStoredPreferences(window.localStorage, projectKey.value, next)
+      settingsOpen.value = false
+    }
+    const onExportPng = async () => {
+      const canvas = graphApi()?.getCanvas()
+      if (!canvas) {
+        showNotice('当前无法导出 Canvas 截图。')
+        return
       }
-    }, { immediate: true })
+      const exported = await exportCanvasPng(canvas, `dependency-graph-${stage.value}.png`)
+      if (!exported)
+        showNotice('PNG 导出失败。')
+    }
+    const onExportSvg = () => {
+      const graph = semanticGraph.value
+      if (!graph) {
+        showNotice('当前阶段没有可导出的 Graph 数据。')
+        return
+      }
+      const svg = buildSvgSnapshot({ graph, positions: graphApi()?.getPositions() ?? {}, palette: prefs.value.palette })
+      downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `dependency-graph-${stage.value}.svg`)
+    }
+    const toggleFullscreen = async () => {
+      if (document.fullscreenElement)
+        await document.exitFullscreen()
+      else
+        await graphCardRef.value?.requestFullscreen?.()
+    }
+
+    const loadProjectKey = async () => {
+      try {
+        const manifest = await bridge.ensureApp().client.manifest() as unknown
+        projectKey.value = deriveProjectKey(manifest)
+      }
+      catch {
+        projectKey.value = 'default'
+      }
+      prefs.value = loadStoredPreferences(window.localStorage, projectKey.value)
+    }
+
+    let motionQuery: MediaQueryList | undefined
+    const onMotionChange = (event: MediaQueryListEvent) => {
+      systemReducedMotion.value = event.matches
+    }
 
     onMounted(() => {
       void refresh()
+      void loadProjectKey()
+      if (typeof window.matchMedia === 'function') {
+        motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+        systemReducedMotion.value = motionQuery.matches
+        motionQuery.addEventListener('change', onMotionChange)
+      }
+    })
+    onBeforeUnmount(() => {
+      motionQuery?.removeEventListener('change', onMotionChange)
+      if (noticeTimer)
+        clearTimeout(noticeTimer)
     })
     watch(() => bridge.state.lastLiveAt, () => {
       void refresh()
@@ -108,21 +264,25 @@ export default defineComponent({
     })
 
     return () => {
-      if (error.value)
-        return <div class="alert error">{error.value}</div>
-      if (!bundle.value)
-        return <div class="placeholder">{loading.value ? '加载中…' : '暂无数据'}</div>
-
-      const available = bundle.value.availableStages
-      const graph = graphModel.value
+      if (bridge.state.phase !== 'ready') {
+        return (
+          <div class="analysis-view">
+            <div class="placeholder graph-placeholder">
+              {error.value ?? '正在连接 Bridge…'}
+            </div>
+          </div>
+        )
+      }
+      const graphReady = Boolean(semanticGraph.value)
       return (
-        <div class="analysis-page">
-          <div class="analysis-topbar">
-            <div class="tabs">
-              {available.map(item => (
+        <div class="analysis-view">
+          <div class="analysis-toolbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="stage-tabs">
+              {(['before', 'plan', 'after'] as AnalysisStage[]).map(item => (
                 <button
                   key={item}
-                  class={item === stage.value ? 'active' : ''}
+                  class={stage.value === item ? 'active' : ''}
+                  disabled={loading.value}
                   onClick={() => {
                     stage.value = item
                     void refresh()
@@ -134,36 +294,72 @@ export default defineComponent({
             </div>
             <span class="analysis-title">
               依赖 Graph ·
-              {graph?.nodes.length ?? 0}
+              {visibleNodes.value.length}
               {' '}
               可见节点
             </span>
             <span style="flex:1" />
+            <button class="btn secondary" style="margin:4px 0" onClick={() => { settingsOpen.value = true }}>页面配置</button>
+            <button class="btn secondary" style="margin:4px 0" disabled={!graphReady} onClick={() => onExportSvg()}>导出 SVG</button>
+            <button class="btn secondary" style="margin:4px 0" disabled={!graphReady} onClick={() => void onExportPng()}>截图 PNG</button>
+            <button class="btn secondary" style="margin:4px 0" onClick={() => void toggleFullscreen()}>全屏</button>
             <button class="btn secondary" style="margin:4px 0" disabled={loading.value} onClick={() => void refresh()}>
               {loading.value ? '刷新中…' : '刷新'}
             </button>
           </div>
 
-          {graph
+          {graphReady
             ? (
                 <section class="analysis-workspace">
                   <PackageExplorer
-                    groups={graph.groups}
-                    selected={graph.selectedGroup}
+                    groups={explorerGroups.value}
+                    selected={selectedGroup.value}
                     query={explorerQuery.value}
                     onSelect={(key: string) => {
                       selectedGroup.value = key
-                      selectedNodeId.value = ''
                     }}
                     onUpdate:query={(value: string) => { explorerQuery.value = value }}
                   />
-                  <DependencyGraph model={graph} selectedNodeId={selectedNodeId.value} onSelect={(nodeId: string) => { selectedNodeId.value = nodeId }} />
+                  <div class="graph-card" ref={graphCardRef}>
+                    <div class="graph-canvas-wrap">
+                      <PhysicsGraph
+                        ref={physicsGraphRef}
+                        key={prefs.value.physicsPreset}
+                        nodes={visibleNodes.value}
+                        edges={visibleEdgeList.value}
+                        pinnedNodeId={focus.state.value.pinnedNodeId}
+                        locatedNodeId={focus.state.value.locatedNodeId}
+                        physicsOptions={physicsOptions.value}
+                        palette={prefs.value.palette}
+                        labelVisibility={prefs.value.labelVisibility}
+                        edgeFlowEnabled={animation.value.edgeFlowEnabled}
+                        edgeFlowMode={animation.value.edgeFlowMode}
+                        reduceMotion={animation.value.reduceMotion}
+                        factory={networkFactory}
+                        onPin={onPin}
+                        onHover={onHover}
+                      />
+                      <GraphTooltip node={hoveredNode.value} x={hover.value?.x ?? 0} y={hover.value?.y ?? 0} />
+                    </div>
+                    {visibility.value.truncated && (
+                      <p class="graph-truncation-note">
+                        节点数超过上限，当前按度数展示前
+                        {visibility.value.visibleNodeIds.size}
+                        个节点；可在页面配置中调高上限。
+                      </p>
+                    )}
+                  </div>
                   <GraphSelectionPanel
-                    node={selectedNode.value}
-                    links={graph.links}
+                    node={pinnedNode.value}
+                    relations={relations.value}
+                    nodeIndex={semanticGraph.value?.nodeIndex ?? new Map()}
                     stage={stage.value}
-                    decisions={selectedNodeDecisions.value}
+                    decisions={pinnedDecisions.value}
+                    locatedNodeId={focus.state.value.locatedNodeId}
+                    focusedNodeId={focus.state.value.focusedNodeId}
                     onSource={(nodeId: string) => void modal.open(nodeId)}
+                    onLocate={onLocate}
+                    onFocus={onFocusNode}
                   />
                 </section>
               )
@@ -173,12 +369,20 @@ export default defineComponent({
             <div class="section">
               <h2>
                 诊断（
-                {(bundle.value.diagnostics ?? []).length}
+                {(bundle.value?.diagnostics ?? []).length}
                 ）
               </h2>
-              <DiagnosticsList diagnostics={(bundle.value.diagnostics ?? []) as DiagnosticRow[]} />
+              <DiagnosticsList diagnostics={(bundle.value?.diagnostics ?? []) as DiagnosticRow[]} />
             </div>
           </div>
+
+          <GraphSettingsModal
+            open={settingsOpen.value}
+            prefs={prefs.value}
+            onSave={onSaveSettings}
+            onClose={() => { settingsOpen.value = false }}
+          />
+          {notice.value && <div class="graph-notice" role="status">{notice.value}</div>}
         </div>
       )
     }
