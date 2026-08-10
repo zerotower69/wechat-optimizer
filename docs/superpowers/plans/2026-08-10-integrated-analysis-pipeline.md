@@ -17,8 +17,9 @@
 | 任务 | 状态 | 当前文件进度 |
 | --- | --- | --- |
 | 任务 0 | 已完成 | Node Test ESLint 覆盖、5 个导入恢复、验证和提交均已完成 |
-| 任务 1 | 进行中 | 等待 Core 适配器协议与指纹文件更新 |
-| 任务 2-10 | 未开始 | 依赖任务 1 接口稳定 |
+| 任务 1 | 已完成 | Core 适配器协议、注册优先级、schema、指纹及对应测试已完成；验证通过并已提交 `e32d490` |
+| 任务 2-8、10 | 未开始 | 依赖任务 1 接口稳定 |
+| 任务 9 | 部分完成 | 真实消费者迁移、双构建和静态边界验收已完成；正式 Inspector 报告链路受消费者 UI 未安装与 `/inspect` 404 阻塞 |
 
 基线证据：`pnpm build`、`pnpm typecheck`、全部包测试和 `pnpm test:workspace-tools` 均通过；任务 0 修复前，workspace-tools 曾因 ESLint 自动将 `node:test` 改为 `vitest` 而失败。
 
@@ -84,8 +85,8 @@ git commit -m "fix: preserve node test workspace scripts (task 0/10)"
 - 创建：`packages/wechat-optimizer-core/src/adapter.ts`、`adapter-registry.ts`、`schema.ts`、`fingerprint.ts` 及对应测试。
 - 修改：`packages/wechat-optimizer-core/src/config.ts`、`project.ts`、`diagnostics.ts`、`index.ts`。
 
-- [ ] **步骤 1：编写协议失败测试**：覆盖 `baseline`/`optimized` 缺一不可、`shell: false` 的安全命令结构、显式适配器优先于 CustomAdapter、同置信度候选返回冲突诊断，以及私钥仅保存摘要。
-- [ ] **步骤 2：运行协议测试确认失败**
+- [x] **步骤 1：编写协议失败测试**：覆盖 `baseline`/`optimized` 缺一不可、`shell: false` 的安全命令结构、显式适配器优先于 CustomAdapter、同置信度候选返回冲突诊断，以及私钥仅保存摘要。
+- [x] **步骤 2：运行协议测试确认失败**
 
 ```bash
 pnpm --filter @zero/wechat-optimizer-core test -- adapter.test.ts schema.test.ts fingerprint.test.ts
@@ -93,16 +94,16 @@ pnpm --filter @zero/wechat-optimizer-core test -- adapter.test.ts schema.test.ts
 
 预期：新测试因类型和注册函数尚未存在而失败。
 
-- [ ] **步骤 3：实现最小 Core 协议**：导出 `defineProjectAdapter`，让 `AnalysisPlan` 固定包含两个 `BuildStage`，实现适配器优先级、可序列化构建设置、预算字段和配置选项语义字段（作用、适用项目、默认值、阶段、冲突、副作用、风险、示例）。
-- [ ] **步骤 4：实现确定性指纹**：按文件内容、适配器版本、命令参数、环境摘要、Node/包管理器/优化器版本和私钥不可逆摘要生成稳定 hash；排除 token、密码、私钥正文、`dist`、缓存和临时目录。
-- [ ] **步骤 5：运行 Core 测试确认通过**
+- [x] **步骤 3：实现最小 Core 协议**：导出 `defineProjectAdapter`，让 `AnalysisPlan` 固定包含两个 `BuildStage`，实现适配器优先级、可序列化构建设置、预算字段和配置选项语义字段（作用、适用项目、默认值、阶段、冲突、副作用、风险、示例）。
+- [x] **步骤 4：实现确定性指纹**：按文件内容、适配器版本、命令参数、环境摘要、Node/包管理器/优化器版本和私钥不可逆摘要生成稳定 hash；排除 token、密码、私钥正文、`dist`、缓存和临时目录。
+- [x] **步骤 5：运行 Core 测试确认通过**
 
 ```bash
 pnpm --filter @zero/wechat-optimizer-core test
 pnpm --filter @zero/wechat-optimizer-core build
 ```
 
-- [ ] **步骤 6：Commit**
+- [x] **步骤 6：Commit**
 
 ```bash
 git add packages/wechat-optimizer-core
@@ -362,6 +363,19 @@ git add vite.config.mts inspector.config.ts package.json pnpm-lock.yaml scripts/
 git diff --cached --check
 git commit -m "test: validate wechat inspector with psychology app"
 ```
+
+### 任务 9 验收记录（2026-08-10）
+
+- [x] 只读记录消费者 `git status --short --branch` 与 `git diff -- inspector.config.ts vite.config.mts`；保留原有配置修改，未执行 `reset` 或 `checkout`。
+- [x] 迁移契约先失败后通过：消费者改用 `@zero/wechat-optimizer*`、`ZERO_WECHAT_OPTIMIZER` 和 `wechat-inspector`，保留 `@dcloudio/vite-plugin-uni`、`uni-app` 与工具仓库 `utils/uniapp` 边界术语。
+- [x] 工具仓库构建成功；四个消费者链接均指向 `packages/uniapp-opmization/.worktrees/integrated-analysis-pipeline`，未链接独立 artifact analyzer。
+- [x] 消费者静态迁移、包体积、项目配置和构建边界测试运行；迁移契约通过，边界测试 baseline/optimized 均 2/2 通过。
+- [x] `ZERO_WECHAT_OPTIMIZER=false pnpm build:mp-weixin:pure` 与 `ZERO_WECHAT_OPTIMIZER=true pnpm build:mp-weixin:pure` 均退出 0；optimized 日志记录 `moved=126`、`relocated=5`。
+- [ ] 正式 Inspector 报告验收未完成：Bridge 可启动并生成一次性授权码，但消费者未安装 Inspector Web UI，`/inspect` 探测返回 404；未伪造 fresh、报告、私钥或官方 CI 结果。
+- [ ] 失效/失败恢复场景未执行，留待 Inspector Web UI 可用后验收。
+- [x] 消费者变更已独立提交：`d9ace0d`、`933a186`；工具仓库仅更新本计划报告。
+
+测试限制：复用的微信包体积测试有 1 项因当前微信 CI 环境未返回预期降级告警失败，项目配置测试有 1 项因既有 `setting.postcss` 值失败；`test:pay-flow` 有 3 项 URL 前缀回归，`test:components` 有 2 项既有组件回归。本次未修改这些业务无关文件。
 
 ## 任务 10：补齐安全边界、fixture 和端到端验收
 
