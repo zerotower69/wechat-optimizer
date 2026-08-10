@@ -32,4 +32,16 @@ export function registerOptimizerPrompts(server: McpServer) {
       },
     }],
   }))
+  const prompts = [
+    ['inspect_project', 'Inspect project', 'Inspect project metadata, revision, reports, diagnostics, and explain evidence without mutation.'],
+    ['repair_optimizer_config', 'Repair optimizer config', 'Propose configuration repairs. Explain each option, risk, conflicts, and verification; ask for confirmation before any mutation.'],
+    ['optimize_to_budget', 'Optimize to budget', 'Compare budgets and propose decisions. Distinguish official measurement from static estimates; ask for confirmation before any mutation.'],
+    ['review_decision_history', 'Review decision history', 'Review strategy decisions, conflicts, applied status, and validation gaps. Ask for confirmation before any mutation.'],
+  ] as const
+  for (const [name, title, instruction] of prompts) {
+    server.registerPrompt(name, { title, description: instruction, argsSchema: { focus: z.string().optional() } }, ({ focus }) => ({
+      description: instruction,
+      messages: [{ role: 'user', content: { type: 'text', text: `${instruction}\nUse only read-only tools first. State option effects, risks, conflicts, and verification steps. Never mutate without explicit user confirmation.${focus ? `\nFocus: ${focus}` : ''}` } }],
+    }))
+  }
 }

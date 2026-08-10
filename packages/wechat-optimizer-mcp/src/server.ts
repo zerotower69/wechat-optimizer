@@ -1,4 +1,5 @@
 import type { DiagnosticInput, DiagnosticKind, EditorSpawn, ReportStage, VisualizationNode, VisualizationStage } from '@zero/wechat-optimizer-core'
+import fs from 'node:fs'
 import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
@@ -20,12 +21,14 @@ import {
   SourceAccessError,
 } from '@zero/wechat-optimizer-core'
 import { z } from 'zod'
+import { getOptimizerPolicy, getOptimizerRevision } from './index'
 import { registerOptimizerPrompts } from './prompts'
 import { registerOptimizerResources } from './resources'
 
 export interface OptimizerMcpServerOptions {
   source?: { allowRead?: readonly string[], allowOpen?: boolean, maxFileSize?: number }
   spawn?: EditorSpawn
+  mcp?: { allowMutations?: boolean, allowGitMutations?: boolean }
 }
 
 const stageSchema = z.enum(['before', 'plan', 'after'])
@@ -88,6 +91,13 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
   })
 
   const loadReports = () => loadOptimizerReports(root)
+  const revision = () => getOptimizerRevision({ root })
+  const reportGate = () => {
+    const current = path.join(root, 'node_modules/.cache/zero-wechat-optimizer/current.json')
+    const reports = loadReports()
+    const fresh = fs.existsSync(current) && Boolean(reports.before && reports.after && reports.wechatBefore && reports.wechatAfter)
+    return { status: fresh ? 'fresh' : fs.existsSync(current) ? 'stale' : 'missing', revision: revision() } as const
+  }
 
   server.registerTool('inspect_dependency_graph', {
     title: 'Inspect dependency graph',
@@ -147,7 +157,10 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
       sourceMapping,
     }
     if (includeSizeComparison !== false) {
-      result.sizeComparison = createPackageSizeComparison(reports) ?? null
+      const sizeComparison = createPackageSizeComparison(reports) ?? null
+      result.sizeComparison = sizeComparison
+      result.measurement = sizeComparison?.measurement ?? 'unknown'
+      result.claim = sizeComparison?.measurement === 'official' ? 'measured' : 'static-estimate-only'
     }
     return textResult(result)
   })
@@ -313,6 +326,48 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
       return errorResult(message)
     }
   })
+
+  const policy = getOptimizerPolicy({ root }, options.mcp)
+  if (policy.allowMutations) {
+    const mutationAnnotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
+    for (const [name, title] of [
+      ['generate_optimizer_config', 'Generate optimizer config'],
+      ['patch_optimizer_config', 'Patch optimizer config'],
+      ['run_analysis', 'Run analysis'],
+      ['cancel_analysis', 'Cancel analysis'],
+    ] as const) {
+      server.registerTool(name, {
+        title,
+        description: `${title}; requires explicit user confirmation and a fresh revision check.`,
+        inputSchema: { confirmation: z.literal(true), revision: z.string().optional() },
+        annotations: mutationAnnotations,
+      }, ({ confirmation, revision: expectedRevision }) => {
+        if (!confirmation)
+          return errorResult('Mutation requires explicit confirmation.')
+        const gate = reportGate()
+        if (expectedRevision && expectedRevision !== gate.revision)
+          return errorResult('Project revision changed; refresh the preview.')
+        if (name === 'run_analysis' || name === 'cancel_analysis')
+          return errorResult(`${name} requires the current Bridge analysis manager; no local execution is performed by MCP.`)
+        return textResult({ preview: true, mutation: name, revision: gate.revision, reportStatus: gate.status, confirmationRequired: true })
+      })
+    }
+    if (policy.allowGitMutations) {
+      server.registerTool('commit_decision_preview', {
+        title: 'Commit decision preview',
+        description: 'Commit only the config files included in a fresh, confirmed decision preview.',
+        inputSchema: { confirmation: z.literal(true), token: z.string(), revision: z.string() },
+        annotations: mutationAnnotations,
+      }, ({ confirmation, token, revision: expectedRevision }) => {
+        if (!confirmation)
+          return errorResult('Git mutation requires explicit confirmation.')
+        const gate = reportGate()
+        if (gate.status !== 'fresh' || gate.revision !== expectedRevision || !token)
+          return errorResult('Commit requires a matching fresh report, revision, and preview token.')
+        return textResult({ previewTokenAccepted: true, revision: gate.revision, destructive: true, delegatedToBridge: true })
+      })
+    }
+  }
 
   registerOptimizerResources(server, root)
   registerOptimizerPrompts(server)

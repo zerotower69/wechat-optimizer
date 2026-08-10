@@ -1,4 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
@@ -26,6 +28,10 @@ export function registerOptimizerResources(server: McpServer, projectRoot: strin
   const root = path.resolve(projectRoot)
   const buildId = path.basename(root)
   const loadReports = () => loadOptimizerReports(root)
+  const revision = () => {
+    const current = path.join(root, 'node_modules/.cache/zero-wechat-optimizer/current.json')
+    return fs.existsSync(current) ? createHash('sha256').update(fs.readFileSync(current)).digest('hex') : 'unpublished'
+  }
 
   const stageResources = [
     ['before', 'Dependency graph before optimization'],
@@ -38,7 +44,7 @@ export function registerOptimizerResources(server: McpServer, projectRoot: strin
       title,
       description: `Read-only ${stage} optimizer report`,
       mimeType: 'application/json',
-    }, () => jsonContents(uri, loadReports()[stage] ?? { error: 'report-stage-not-found' }))
+    }, () => jsonContents(uri, { revision: revision(), ...(loadReports()[stage] ?? { error: 'report-stage-not-found' }) }))
   }
 
   const summaryUri = `optimizer://reports/${buildId}/summary`
@@ -48,11 +54,7 @@ export function registerOptimizerResources(server: McpServer, projectRoot: strin
     mimeType: 'application/json',
   }, () => {
     const reports = loadReports()
-    return jsonContents(summaryUri, {
-      summary: summarizeOptimizerReports(reports),
-      sizeComparison: createPackageSizeComparison(reports) ?? null,
-      decisions: reports.decisions.length,
-    })
+    return jsonContents(summaryUri, { revision: revision(), summary: summarizeOptimizerReports(reports), sizeComparison: createPackageSizeComparison(reports) ?? null, decisions: reports.decisions.length })
   })
 
   const manifestUri = `optimizer://project/${buildId}/manifest`
