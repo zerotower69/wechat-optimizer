@@ -100,6 +100,22 @@ it('keeps the session token in memory and gates secured endpoints on it', async 
   }
 })
 
+it('exposes the analysis lifecycle and project inspection through the client', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false })
+  const client = new BridgeClient({ baseUrl: bridge.url })
+  try {
+    await client.authorize(bridge.auth.request().code)
+    expect((await client.inspect()).project).toBeDefined()
+    expect(Array.isArray(await client.adapters())).toBe(true)
+    expect((await client.status()).cache).toBeDefined()
+    expect(await client.logs()).toBeDefined()
+  }
+  finally {
+    client.close()
+    await bridge.close()
+  }
+})
+
 it('keeps globalThis as the receiver when using the default fetcher', async () => {
   const originalFetch = globalThis.fetch
   const calls: Array<{ receiver: unknown, url: string }> = []

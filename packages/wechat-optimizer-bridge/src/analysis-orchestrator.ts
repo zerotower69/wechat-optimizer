@@ -190,6 +190,7 @@ export class AnalysisManager extends EventEmitter {
   private current?: AnalysisOrchestrator
   private snapshot?: AnalysisTaskSnapshot
   readonly cache: AnalysisCache
+  private readonly logEntries: Array<Record<string, unknown>> = []
 
   constructor(private readonly options: AnalysisManagerOptions) {
     super()
@@ -200,12 +201,17 @@ export class AnalysisManager extends EventEmitter {
     if (this.current && this.snapshot && (this.snapshot.status === 'queued' || this.snapshot.status === 'running'))
       return this.snapshot
     const task = new AnalysisOrchestrator({ ...this.options, cache: this.cache, onEvent: (event) => {
+      if (event.type === 'log' || event.type === 'status')
+        this.logEntries.push({ ...event, at: Date.now() })
+      if (this.logEntries.length > 500)
+        this.logEntries.splice(0, this.logEntries.length - 500)
       if (this.snapshot && event.taskId === this.snapshot.taskId)
         this.snapshot = { ...this.snapshot, status: event.status === 'succeeded' || event.status === 'failed' || event.status === 'cancelled' ? event.status : 'running', states: task.states }
       this.emit('event', event)
     } })
     this.current = task
     this.snapshot = { taskId: task.taskId, status: 'queued', states: [] }
+    this.emit('event', { type: 'started', taskId: task.taskId, status: 'queued' })
     void task.start().then((result) => {
       this.snapshot = { taskId: result.taskId, status: result.status, states: result.states, result }
       this.emit('event', { type: 'status', taskId: result.taskId, status: result.status, data: result })
@@ -216,6 +222,10 @@ export class AnalysisManager extends EventEmitter {
 
   status(): AnalysisTaskSnapshot | undefined {
     return this.snapshot
+  }
+
+  logs(limit = 200): readonly Record<string, unknown>[] {
+    return this.logEntries.slice(-Math.max(0, Math.min(limit, 200)))
   }
 
   cancel(): boolean {

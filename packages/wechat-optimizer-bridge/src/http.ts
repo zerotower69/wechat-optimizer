@@ -5,8 +5,12 @@ import type { AnalysisManager } from './analysis-orchestrator'
 import type { AuthorizationManager } from './auth'
 import type { EditorSpawn } from './editor'
 import { Buffer } from 'node:buffer'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { createDiagnostics, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@zero/wechat-optimizer-core'
 import { EditorOpenError, openInEditor } from './editor'
+import { ensureInspectorConfig, inspectProject } from './project-inspection'
 import { serveWebAsset } from './web'
 
 export interface BridgeHttpOptions {
@@ -22,6 +26,11 @@ export interface BridgeHttpOptions {
 
 export function createBridgeHttpHandler(options: BridgeHttpOptions) {
   const allowedOrigins = options.allowedOrigins ?? []
+  const currentRevision = () => revisionOf(inspectProject({ root: options.root }).plan)
+  const isCurrentPlan = (body: Record<string, unknown>) => {
+    const inspection = inspectProject({ root: options.root })
+    return body.revision === revisionOf(inspection.plan) && sameJson(body.plan, inspection.plan)
+  }
   return (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://bridge.local')
     const origin = request.headers.origin
@@ -64,14 +73,70 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
     if (request.method === 'POST' && url.pathname === '/api/analysis/start') {
       if (!requireAuthorization())
         return
-      if (!options.analysis)
-        return sendJson(response, 503, { error: 'analysis-unavailable' })
-      return sendJson(response, 202, { task: options.analysis.start() })
+      return readBody(request).then((body) => {
+        if (!isCurrentPlan(body))
+          return sendJson(response, 409, { error: 'plan-revision-conflict', revision: currentRevision() })
+        if (!options.analysis)
+          return sendJson(response, 503, { error: 'analysis-unavailable' })
+        return sendJson(response, 202, { task: options.analysis.start(), revision: currentRevision() })
+      })
     }
     if (request.method === 'POST' && url.pathname === '/api/analysis/cancel') {
       if (!requireAuthorization())
         return
-      return sendJson(response, 200, { cancelled: options.analysis?.cancel() ?? false })
+      return readBody(request).then((body) => {
+        if (!isCurrentPlan(body))
+          return sendJson(response, 409, { error: 'plan-revision-conflict', revision: currentRevision() })
+        return sendJson(response, 200, { cancelled: options.analysis?.cancel() ?? false })
+      })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/analysis/run') {
+      if (!requireAuthorization())
+        return
+      return readBody(request).then((body) => {
+        const inspection = inspectProject({ root: options.root })
+        const revision = revisionOf(inspection.plan)
+        if (body.revision !== revision || !sameJson(body.plan, inspection.plan))
+          return sendJson(response, 409, { error: 'plan-revision-conflict', revision })
+        if (!options.analysis)
+          return sendJson(response, 503, { error: 'analysis-unavailable' })
+        return sendJson(response, 202, { task: options.analysis!.start(), revision })
+      })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/analysis/report') {
+      if (!requireAuthorization())
+        return
+      const current = options.analysis?.cache.loadCurrent()
+      if (!current)
+        return sendJson(response, 404, { error: 'analysis-report-not-found' })
+      const report = readCacheJson(options.analysis!.cache.runDirectory(current.taskId), 'analysis-report.json')
+      return report === undefined ? sendJson(response, 404, { error: 'analysis-report-not-found' }) : sendJson(response, 200, report)
+    }
+    if (request.method === 'GET' && url.pathname === '/api/analysis/logs') {
+      if (!requireAuthorization())
+        return
+      return sendJson(response, 200, { taskId: options.analysis?.status()?.taskId, logs: sanitizeLogs(options.analysis?.logs() ?? []) })
+    }
+    if (request.method === 'GET' && url.pathname === '/api/adapters') {
+      const inspection = inspectProject({ root: options.root })
+      return sendJson(response, 200, inspection.candidates.map(candidate => ({ id: candidate.id, name: candidate.id })))
+    }
+    if (request.method === 'GET' && url.pathname === '/api/project/inspect') {
+      const inspection = inspectProject({ root: options.root })
+      return sendJson(response, 200, { project: inspection.project, adapter: inspection.adapter?.id, adapterSource: inspection.adapterSource, candidates: inspection.candidates.map(candidate => ({ id: candidate.id })), plan: inspection.plan, revision: revisionOf(inspection.plan), config: inspection.config.source, diagnostics: inspection.detectionDiagnostics })
+    }
+    if (request.method === 'POST' && url.pathname === '/api/project/config') {
+      if (!requireAuthorization())
+        return
+      return readBody(request).then((body) => {
+        const inspection = inspectProject({ root: options.root })
+        const revision = revisionOf(inspection.plan)
+        if (body.revision !== revision || !sameJson(body.plan, inspection.plan))
+          return sendJson(response, 409, { error: 'plan-revision-conflict', revision })
+        const generated = ensureInspectorConfig({ root: options.root })
+        options.events?.emit('project.config.generated', { file: generated.source, revision, rechecked: true })
+        return sendJson(response, generated.status, { ...generated, file: generated.source, revision, rechecked: true })
+      })
     }
     if (request.method === 'GET' && url.pathname === '/api/authorization/status')
       return sendJson(response, 200, options.auth.status())
@@ -208,6 +273,26 @@ function filterDecisions(decisions: readonly unknown[], params: URLSearchParams)
 function sendJson(response: ServerResponse, status: number, body: unknown) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   response.end(JSON.stringify(body))
+}
+function revisionOf(value: unknown) {
+  return createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex')
+}
+function sameJson(left: unknown, right: unknown) {
+  return JSON.stringify(left ?? null) === JSON.stringify(right ?? null)
+}
+function readCacheJson(directory: string, filename: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(directory, filename), 'utf8'))
+  }
+  catch { return undefined }
+}
+function sanitizeLogs(logs: readonly unknown[]) {
+  return logs.slice(-200).map((entry) => {
+    const value = typeof entry === 'object' && entry ? { ...(entry as Record<string, unknown>) } : { message: String(entry) }
+    if (typeof value.message === 'string')
+      value.message = value.message.slice(0, 4_000).replace(/(?:token|password|secret|privatekey|authorization|cookie)[^\s,;]+/gi, '$1=[REDACTED]').replace(/\/(?:Users|home|private)\/\S+/g, '[PROJECT_PATH]')
+    return value
+  })
 }
 function readBearerToken(value: string | undefined) {
   return value?.startsWith('Bearer ') ? value.slice(7) : undefined

@@ -1,4 +1,4 @@
-export type AppRoute = '/' | '/analysis' | '/error'
+export type AppRoute = '/' | '/inspect' | '/loading' | '/analysis' | '/result' | '/error'
 
 export type RouteConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed'
 
@@ -31,7 +31,7 @@ export function resolveRouteState(input: ResolveRouteInput): ResolvedRoute {
   if (input.intent === '/error') {
     return { route: '/error', error: input.error }
   }
-  if (input.intent === '/analysis' && input.connection === 'connected' && input.manifest) {
+  if ((input.intent === '/inspect' || input.intent === '/analysis' || input.intent === '/loading' || input.intent === '/result') && input.connection === 'connected' && input.manifest) {
     return { route: '/analysis' }
   }
   return { route: '/' }

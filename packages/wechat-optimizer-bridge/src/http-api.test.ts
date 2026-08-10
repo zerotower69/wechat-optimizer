@@ -111,6 +111,41 @@ it('filters strategy decisions by status and strategy name', async () => {
   }
 })
 
+it('exposes inspection, adapters, status, report, logs, and guarded mutations', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false })
+  try {
+    const inspect = await fetch(`${bridge.url}/api/project/inspect`)
+    expect(inspect.status).toBe(200)
+    expect((await inspect.json()).project).toBeDefined()
+    expect((await fetch(`${bridge.url}/api/adapters`)).status).toBe(200)
+
+    const unauthorized = await fetch(`${bridge.url}/api/analysis/run`, {
+      method: 'POST',
+      body: JSON.stringify({ command: 'rm -rf /', env: { SECRET: 'leak' } }),
+    })
+    expect(unauthorized.status).toBe(401)
+
+    const pending = bridge.auth.request()
+    const session = await (await fetch(`${bridge.url}/api/authorization/confirm`, {
+      method: 'POST',
+      body: JSON.stringify({ code: pending.code }),
+    })).json() as { token: string }
+    const headers = { Authorization: `Bearer ${session.token}` }
+    const invalid = await fetch(`${bridge.url}/api/analysis/run`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ revision: 'wrong', plan: { command: 'node' } }),
+    })
+    expect(invalid.status).toBe(409)
+
+    expect((await fetch(`${bridge.url}/api/analysis/logs`, { headers })).status).toBe(200)
+    expect((await fetch(`${bridge.url}/api/analysis/report`, { headers })).status).toBe(404)
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
 it('returns a normalized visualization model for a report stage', async () => {
   const root = createFixture()
   fs.mkdirSync(path.join(root, optimizerReportCacheDirectory), { recursive: true })

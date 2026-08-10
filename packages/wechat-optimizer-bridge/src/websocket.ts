@@ -60,7 +60,12 @@ export function attachBridgeWebSocket(server: Server, options: BridgeWebSocketOp
 
   const onAuthorizationChanged = (payload: Record<string, unknown>) => broadcast('authorization.changed', payload)
   options.events?.on('authorization.changed', onAuthorizationChanged)
-  const onAnalysisEvent = (payload: Record<string, unknown>) => broadcast('analysis.event', payload)
+  const onConfigGenerated = (payload: Record<string, unknown>) => broadcast('project.config.generated', { ...payload, type: 'project.config.generated' })
+  options.events?.on('project.config.generated', onConfigGenerated)
+  const onAnalysisEvent = (payload: Record<string, unknown>) => {
+    const eventType = payload.type === 'started' ? 'analysis.started' : payload.type === 'state' ? 'analysis.stage.changed' : payload.type === 'log' ? 'analysis.log.appended' : payload.type === 'cache' ? 'analysis.cache.stale' : payload.status === 'succeeded' ? 'analysis.published' : payload.status === 'failed' || payload.status === 'cancelled' ? 'analysis.failed' : 'analysis.warning'
+    broadcast(eventType, { ...payload, type: eventType })
+  }
   options.analysis?.on('event', onAnalysisEvent)
 
   const onUpgrade = (request: IncomingMessage, socket: Socket) => {
@@ -101,6 +106,7 @@ export function attachBridgeWebSocket(server: Server, options: BridgeWebSocketOp
       clearInterval(timer)
       server.off('upgrade', onUpgrade)
       options.events?.off('authorization.changed', onAuthorizationChanged)
+      options.events?.off('project.config.generated', onConfigGenerated)
       options.analysis?.off('event', onAnalysisEvent)
       for (const state of connections) state.socket.destroy()
       connections.clear()

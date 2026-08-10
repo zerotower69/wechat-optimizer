@@ -139,6 +139,20 @@ export class BridgeClient {
     return this.get('/api/project/manifest', false)
   }
 
+  async inspect() { return this.get('/api/project/inspect', false) as Promise<Record<string, unknown>> }
+
+  async adapters() { return this.get('/api/adapters', false) as Promise<unknown[]> }
+
+  async status() { return this.get('/api/analysis/status', true) as Promise<Record<string, unknown>> }
+
+  async logs() { return this.get('/api/analysis/logs', true) as Promise<Record<string, unknown>> }
+
+  async report() { return this.get('/api/analysis/report', true) }
+
+  async run(plan: unknown, revision: string) { return this.post('/api/analysis/run', { plan, revision }, true) }
+
+  async cancel() { return this.post('/api/analysis/cancel', {}, true) }
+
   async summary() {
     return this.get('/api/report/summary', false)
   }
@@ -163,6 +177,10 @@ export class BridgeClient {
 
   async config() {
     return this.get('/api/config', true)
+  }
+
+  async generateConfig(plan: unknown, revision: string) {
+    return this.post('/api/project/config', { plan, revision }, true)
   }
 
   async resolveSource(nodeId: string) {
