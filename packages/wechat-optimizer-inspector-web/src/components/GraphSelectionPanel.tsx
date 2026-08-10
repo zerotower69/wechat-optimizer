@@ -1,34 +1,54 @@
+// src/components/GraphSelectionPanel.tsx
 import type { PropType } from 'vue'
-import type { GraphStageLink, LayoutGraphNode } from '../lib/graph-model'
+import type { SemanticGraphEdge, SemanticGraphNode } from '../lib/graph-adapter'
 import type { NodeDecisionSummary } from '../lib/node-decisions'
 import { defineComponent } from 'vue'
 import { shortPath } from '../lib/format'
-import { createNodeRelationGroups } from '../lib/node-relations'
+
+export interface PanelRelations {
+  inbound: SemanticGraphEdge[]
+  outbound: SemanticGraphEdge[]
+}
 
 export default defineComponent({
   name: 'GraphSelectionPanel',
   props: {
-    node: { type: Object as PropType<LayoutGraphNode | undefined>, default: undefined },
-    links: { type: Array as PropType<GraphStageLink[]>, required: true },
+    node: { type: Object as PropType<SemanticGraphNode | undefined>, default: undefined },
+    relations: { type: Object as PropType<PanelRelations>, required: true },
+    nodeIndex: { type: Object as PropType<Map<string, SemanticGraphNode>>, required: true },
     stage: { type: String, required: true },
     decisions: { type: Array as PropType<NodeDecisionSummary[]>, required: true },
+    locatedNodeId: { type: String, default: '' },
+    focusedNodeId: { type: String, default: '' },
   },
-  emits: ['source'],
+  emits: {
+    source: (nodeId: string) => typeof nodeId === 'string',
+    locate: (nodeId: string) => typeof nodeId === 'string',
+    focus: (nodeId: string) => typeof nodeId === 'string',
+  },
   setup(props, { emit }) {
+    const labelOf = (nodeId: string) => props.nodeIndex.get(nodeId)?.label ?? nodeId
     return () => {
       const node = props.node
       if (!node)
         return <aside class="selection-panel"><div class="selection-empty">选择图中节点查看详情</div></aside>
-      const relationGroups = createNodeRelationGroups(node.id, props.links)
-      const inbound = relationGroups[0].links
-      const outbound = relationGroups[1].links
+      const inbound = props.relations.inbound
+      const outbound = props.relations.outbound
+      const groups = [
+        { kind: 'inbound', label: '被引用关系', emptyLabel: '当前节点没有被其他模块引用', links: inbound },
+        { kind: 'outbound', label: '引用关系', emptyLabel: '当前节点没有引用其他模块', links: outbound },
+      ]
       return (
         <aside class="selection-panel">
           <div class="panel-heading">
             <strong>固定选择</strong>
-            <small>{node.scope}</small>
+            <small>{node.subpackage ?? node.chunk ?? '主包'}</small>
           </div>
-          <h2 title={node.label}>{shortPath(node.label, 48)}</h2>
+          <h2 title={node.path}>{shortPath(node.label, 48)}</h2>
+          <div class="tag-row">
+            {node.sourceTags.map(tag => <span key={tag} class={`tag source ${node.source}`}>{tag}</span>)}
+            {node.statusTags.map(tag => <span key={tag} class={`tag status ${tag.toLowerCase()}`}>{tag}</span>)}
+          </div>
           <dl class="selection-kv">
             <dt>阶段</dt>
             <dd>{props.stage}</dd>
@@ -66,7 +86,17 @@ export default defineComponent({
             ))}
             {props.decisions.length === 0 && <span>当前节点没有策略决策</span>}
           </section>
-          <button class="btn source-action" onClick={() => emit('source', node.id)}>查看源码</button>
+          <div class="panel-actions">
+            <button class="btn source-action" onClick={() => emit('source', node.id)}>查看源码</button>
+            <button class="btn secondary" onClick={() => emit('focus', node.id)}>聚焦此节点</button>
+          </div>
+          {props.focusedNodeId !== '' && (
+            <p class="focus-hint">
+              已聚焦
+              {shortPath(labelOf(props.focusedNodeId), 32)}
+              的邻域
+            </p>
+          )}
           <section class="placement-timeline">
             <h3>Placement timeline</h3>
             <div>
@@ -86,21 +116,30 @@ export default defineComponent({
             </div>
           </section>
           <section class="relation-summary">
-            {relationGroups.map(group => (
+            {groups.map(group => (
               <div class={['relation-group', group.kind]} key={group.kind}>
                 <h3>
                   <span>{group.label}</span>
                   <small>{group.links.length}</small>
                 </h3>
-                {group.links.slice(0, 8).map((link, index) => (
-                  <code
-                    key={`${link.source}-${link.target}-${index}`}
-                    title={`${link.source} → ${link.target}`}
-                  >
-                    {group.kind === 'inbound' ? '← ' : '→ '}
-                    {shortPath(group.kind === 'inbound' ? link.source : link.target, 32)}
-                  </code>
-                ))}
+                {group.links.map((edge) => {
+                  const otherId = group.kind === 'inbound' ? edge.source : edge.target
+                  return (
+                    <div class="relation-row" key={edge.id}>
+                      <code title={`${edge.source} → ${edge.target}`}>
+                        {group.kind === 'inbound' ? '← ' : '→ '}
+                        {shortPath(labelOf(otherId), 32)}
+                      </code>
+                      <button
+                        class="locate-btn"
+                        disabled={otherId === props.locatedNodeId}
+                        onClick={() => emit('locate', otherId)}
+                      >
+                        定位
+                      </button>
+                    </div>
+                  )
+                })}
                 {group.links.length === 0 && <span>{group.emptyLabel}</span>}
               </div>
             ))}
