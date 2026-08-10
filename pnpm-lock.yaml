@@ -103,6 +103,9 @@ importers:
 
   packages/wechat-optimizer-bridge:
     dependencies:
+      '@zero/wechat-artifact-analyzer':
+        specifier: workspace:*
+        version: link:../wechat-artifact-analyzer
       '@zero/wechat-optimizer-core':
         specifier: workspace:*
         version: link:../wechat-optimizer-core

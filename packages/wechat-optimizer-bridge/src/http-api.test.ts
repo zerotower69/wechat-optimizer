@@ -83,8 +83,44 @@ it('exposes capability flags on the health endpoint', async () => {
   const bridge = await startBridgeServer({ root: createFixture(), watch: false })
   try {
     const health = await (await fetch(`${bridge.url}/api/health`)).json() as Record<string, unknown>
-    expect(health.capabilities).toEqual({ project: true, report: true, sourceRead: true, sourceOpen: true })
+    expect(health.capabilities).toMatchObject({ project: true, report: true, sourceRead: true, sourceOpen: true, analysis: true })
     expect(health.protocolVersion).toBe('1')
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('starts analysis through the default manager and keeps config inspection read-only', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false })
+  try {
+    const token = await authorize(bridge)
+    const headers = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+    const inspection = await (await fetch(`${bridge.url}/api/project/inspect`)).json() as { plan: unknown, revision: string }
+    const start = await fetch(`${bridge.url}/api/analysis/start`, { method: 'POST', headers, body: JSON.stringify({ plan: inspection.plan, revision: inspection.revision }) })
+    expect(start.status).toBe(202)
+    const mutation = await fetch(`${bridge.url}/api/project/config`, { method: 'POST', headers, body: JSON.stringify({ plan: inspection.plan, revision: inspection.revision }) })
+    expect(mutation.status).toBe(403)
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('requires a server-issued config preview token before mutation', async () => {
+  const bridge = await startBridgeServer({ root: createFixture(), watch: false, mutation: { allowMutations: true } })
+  try {
+    const token = await authorize(bridge)
+    const headers = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+    const inspection = await (await fetch(`${bridge.url}/api/project/inspect`)).json() as { plan: unknown, revision: string }
+    const previewResponse = await fetch(`${bridge.url}/api/project/config`, { method: 'POST', headers, body: JSON.stringify({ preview: true, plan: inspection.plan, revision: inspection.revision }) })
+    const preview = await previewResponse.json() as { previewToken: string }
+    expect(previewResponse.status).toBe(200)
+    expect(preview.previewToken).toEqual(expect.any(String))
+    const applied = await fetch(`${bridge.url}/api/project/config`, { method: 'POST', headers, body: JSON.stringify({ confirmation: true, previewToken: preview.previewToken, plan: inspection.plan, revision: inspection.revision }) })
+    expect(applied.status).toBe(201)
+    const replay = await fetch(`${bridge.url}/api/project/config`, { method: 'POST', headers, body: JSON.stringify({ confirmation: true, previewToken: preview.previewToken, plan: inspection.plan, revision: inspection.revision }) })
+    expect(replay.status).toBe(403)
   }
   finally {
     await bridge.close()

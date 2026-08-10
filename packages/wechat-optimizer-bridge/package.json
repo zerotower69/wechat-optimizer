@@ -18,6 +18,7 @@
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "scripts": { "build": "tsdown src/index.ts src/cli.ts --format esm,cjs --dts", "test": "vitest run" },
   "dependencies": {
+    "@zero/wechat-artifact-analyzer": "workspace:*",
     "@zero/wechat-optimizer-core": "workspace:*",
     "@zero/wechat-optimizer-inspector-web": "workspace:*"
   },

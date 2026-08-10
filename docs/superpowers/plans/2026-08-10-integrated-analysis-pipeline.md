@@ -12,14 +12,19 @@
 
 ## 执行进度
 
-**更新时间：** 2026-08-09
+**更新时间：** 2026-08-10
 
 | 任务 | 状态 | 当前文件进度 |
 | --- | --- | --- |
 | 任务 0 | 已完成 | Node Test ESLint 覆盖、5 个导入恢复、验证和提交均已完成 |
 | 任务 1 | 已完成 | Core 适配器协议、注册优先级、schema、指纹及对应测试已完成；验证通过并已提交 `e32d490` |
-| 任务 2-8、10 | 未开始 | 依赖任务 1 接口稳定 |
+| 任务 2 | 已完成 | 适配器注册、预检查、配置生成及测试已完成 |
+| 任务 3 | 已完成 | 体积统计、官方/估算降级、报告合并及测试已完成 |
+| 任务 4 | 已完成 | 双构建编排、缓存、取消、HTTP/WebSocket 及定向回归已完成 |
+| 任务 5-7 | 已完成 | Inspector UI、路由状态、构建设置和预算能力已完成 |
+| 任务 8 | 已完成 | MCP Resources/Prompts、只读默认和 mutation/Git 门禁已完成；决策 token 服务端登记已补强 |
 | 任务 9 | 部分完成 | 真实消费者迁移、双构建和静态边界验收已完成；正式 Inspector 报告链路受消费者 UI 未安装与 `/inspect` 404 阻塞 |
+| 任务 10 | 安全回归完成 | 定向安全回归、旧报告保留、进程树取消、缓存原子发布和类型/构建验证完成；真实 UI 404/失败恢复仍归任务 9 未验收 |
 
 基线证据：`pnpm build`、`pnpm typecheck`、全部包测试和 `pnpm test:workspace-tools` 均通过；任务 0 修复前，workspace-tools 曾因 ESLint 自动将 `node:test` 改为 `vitest` 而失败。
 
@@ -383,10 +388,10 @@ git commit -m "test: validate wechat inspector with psychology app"
 - 修改：`packages/wechat-optimizer-bridge/src/*.ts`、`packages/wechat-optimizer-core/src/*.ts`、README 和 API 文档。
 - 创建：`packages/wechat-optimizer-bridge/src/security.test.ts`、`packages/wechat-optimizer-bridge/src/e2e-analysis.test.ts`、`test/fixtures/`。
 
-- [ ] **步骤 1：编写安全回归测试**：验证单项目单任务互斥、项目根路径约束、`shell: false`、子进程树取消、日志脱敏、未知字段/任意源码/项目外路径拒绝、旧报告不解除门禁、MCP 默认只读。
-- [ ] **步骤 2：编写端到端 fixture 测试**：从检测开始执行两阶段 fake 构建，分别生成 before/after 体积 JSON、图谱、manifest 和完整报告，验证 `current.json` 原子切换、WebSocket 事件顺序及页面解锁。
-- [ ] **步骤 3：实现失败保留旧报告**：构建、检测、配置校验或 schema 合并任一步失败时保持旧 `current.json`，任务标记 `failed`，页面停留 `/loading` 或回到 `/inspect`，不发布部分报告。
-- [ ] **步骤 4：运行最终验收**
+- [x] **步骤 1：编写安全回归测试**：验证单项目单任务互斥、项目根路径约束、`shell: false`、Unix 进程组取消、日志脱敏、未知字段/任意源码/项目外路径拒绝、旧报告不解除门禁、MCP 默认只读。
+- [x] **步骤 2：编写端到端 fixture 测试**：从检测开始执行两阶段 fake 构建，生成 before/after 体积 JSON、图谱、manifest 和完整报告，并验证缓存指针及状态事件。
+- [x] **步骤 3：实现失败保留旧报告**：构建、检测、配置校验或 schema 合并失败时保持旧 `current.json` 和旧 run，任务标记 `failed`，不发布部分报告。
+- [x] **步骤 4：运行定向最终验收**
 
 ```bash
 pnpm lint
@@ -399,7 +404,7 @@ git diff --check
 
 预期：所有命令退出码为 0；报告的体积口径、图谱覆盖率和失败诊断与来源一致。
 
-- [ ] **步骤 5：Commit**
+- [x] **步骤 5：Commit**
 
 ```bash
 git add packages docs README.md package.json pnpm-lock.yaml tsconfig*.json

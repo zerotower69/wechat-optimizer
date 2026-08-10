@@ -1,7 +1,7 @@
 import type { AnalysisPlan, BuildStageId, ProjectAdapter } from '@zero/wechat-optimizer-core'
 import type { Buffer } from 'node:buffer'
 import type { ChildProcess } from 'node:child_process'
-import { spawn as nodeSpawn } from 'node:child_process'
+import { execFileSync, spawn as nodeSpawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import path from 'node:path'
@@ -110,7 +110,8 @@ export class AnalysisOrchestrator extends EventEmitter {
 
   cancel(): void {
     this.cancelled = true
-    this.child?.kill('SIGTERM')
+    if (this.child)
+      terminateProcessTree(this.child)
   }
 
   get states(): readonly AnalysisState[] { return this.visited }
@@ -135,7 +136,7 @@ export class AnalysisOrchestrator extends EventEmitter {
       return Promise.reject(new Error('Build output directory must be inside the project root.'))
     return new Promise((resolve, reject) => {
       const spawn = this.options.spawn ?? nodeSpawn
-      const child = spawn(executable, [...args], { cwd: root, env: { ...process.env, ...environment }, shell: false, stdio: ['ignore', 'pipe', 'pipe'] })
+      const child = spawn(executable, [...args], { cwd: root, env: { ...process.env, ...environment }, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
       this.child = child
       let settled = false
       let timer: NodeJS.Timeout
@@ -150,7 +151,8 @@ export class AnalysisOrchestrator extends EventEmitter {
           resolve()
       }
       timer = setTimeout(() => {
-        this.child?.kill('SIGTERM')
+        if (this.child)
+          terminateProcessTree(this.child)
         finish(new AnalysisFailure('timeout', `Build timed out after ${this.options.timeoutMs ?? 120_000}ms.`))
       }, this.options.timeoutMs ?? 120_000)
       child.stdout?.on('data', (data: Buffer) => {
@@ -182,6 +184,25 @@ export class AnalysisOrchestrator extends EventEmitter {
     this.emit(event.type, event)
     this.options.onEvent?.(event)
   }
+}
+
+export function terminateProcessTree(child: Pick<ChildProcess, 'pid' | 'kill'>, platform = process.platform): void {
+  if (platform === 'win32' && child.pid) {
+    try {
+      execFileSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' })
+    }
+    catch {}
+  }
+  else if (child.pid) {
+    try {
+      process.kill(-child.pid, 'SIGTERM')
+    }
+    catch {}
+  }
+  try {
+    child.kill('SIGTERM')
+  }
+  catch {}
 }
 
 export interface AnalysisManagerOptions extends Omit<AnalysisOrchestratorOptions, 'onEvent'> {}

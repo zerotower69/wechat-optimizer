@@ -67,8 +67,7 @@ export class AnalysisCache {
         writeJson(path.join(temporaryDirectory, filename), value)
       }
       fsyncDirectory(temporaryDirectory)
-      fs.rmSync(runDirectory, { recursive: true, force: true })
-      fs.renameSync(temporaryDirectory, runDirectory)
+      replaceRunDirectory(temporaryDirectory, runDirectory)
       fsyncDirectory(path.dirname(runDirectory))
       const pointer = { taskId: input.taskId, fingerprint: input.fingerprint, publishedAt: new Date().toISOString() }
       writeJsonAtomic(path.join(this.directory, 'current.json'), pointer)
@@ -83,6 +82,24 @@ export class AnalysisCache {
 
   abortRun(taskId: string, _reason: 'failed' | 'cancelled'): void {
     fs.rmSync(this.runDirectory(taskId), { recursive: true, force: true })
+  }
+}
+
+function replaceRunDirectory(temporaryDirectory: string, runDirectory: string): void {
+  const backupDirectory = `${runDirectory}.${process.pid}.${Date.now()}.bak`
+  const hadExistingRun = fs.existsSync(runDirectory)
+  if (hadExistingRun)
+    fs.renameSync(runDirectory, backupDirectory)
+  try {
+    fs.renameSync(temporaryDirectory, runDirectory)
+    if (hadExistingRun)
+      fs.rmSync(backupDirectory, { recursive: true, force: true })
+  }
+  catch (error) {
+    fs.rmSync(runDirectory, { recursive: true, force: true })
+    if (hadExistingRun && fs.existsSync(backupDirectory))
+      fs.renameSync(backupDirectory, runDirectory)
+    throw error
   }
 }
 

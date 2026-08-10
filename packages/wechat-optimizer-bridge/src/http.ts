@@ -5,7 +5,7 @@ import type { AnalysisManager } from './analysis-orchestrator'
 import type { AuthorizationManager } from './auth'
 import type { EditorSpawn } from './editor'
 import { Buffer } from 'node:buffer'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createDiagnostics, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@zero/wechat-optimizer-core'
@@ -22,6 +22,7 @@ export interface BridgeHttpOptions {
   spawn?: EditorSpawn
   web?: { distDir: string }
   analysis?: AnalysisManager
+  mutation?: { allowMutations?: boolean }
 }
 
 export function createBridgeHttpHandler(options: BridgeHttpOptions) {
@@ -31,6 +32,7 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
     const inspection = inspectProject({ root: options.root })
     return body.revision === revisionOf(inspection.plan) && sameJson(body.plan, inspection.plan)
   }
+  const configPreviewTokens = new Map<string, { revision: string, expiresAt: number }>()
   return (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://bridge.local')
     const origin = request.headers.origin
@@ -61,7 +63,7 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
           report: true,
           sourceRead: true,
           sourceOpen: options.source?.allowOpen !== false,
-          ...(options.analysis ? { analysis: true } : {}),
+          analysis: true,
         },
       })
     }
@@ -129,10 +131,23 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
       if (!requireAuthorization())
         return
       return readBody(request).then((body) => {
+        if (options.mutation?.allowMutations !== true)
+          return sendJson(response, 403, { error: 'mutation-disabled' })
         const inspection = inspectProject({ root: options.root })
         const revision = revisionOf(inspection.plan)
         if (body.revision !== revision || !sameJson(body.plan, inspection.plan))
           return sendJson(response, 409, { error: 'plan-revision-conflict', revision })
+        if (body.preview === true) {
+          const token = randomBytes(24).toString('hex')
+          configPreviewTokens.set(token, { revision, expiresAt: Date.now() + 10 * 60 * 1000 })
+          return sendJson(response, 200, { preview: true, previewToken: token, expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(), revision })
+        }
+        if (body.confirmation !== true || typeof body.previewToken !== 'string')
+          return sendJson(response, 400, { error: 'mutation-confirmation-required' })
+        const preview = configPreviewTokens.get(body.previewToken)
+        if (!preview || preview.revision !== revision || preview.expiresAt <= Date.now())
+          return sendJson(response, 403, { error: 'preview-token-invalid' })
+        configPreviewTokens.delete(body.previewToken)
         const generated = ensureInspectorConfig({ root: options.root })
         options.events?.emit('project.config.generated', { file: generated.source, revision, rechecked: true })
         return sendJson(response, generated.status, { ...generated, file: generated.source, revision, rechecked: true })

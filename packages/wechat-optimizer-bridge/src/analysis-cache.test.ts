@@ -62,6 +62,16 @@ describe('analysisCache', () => {
     expect(cache.loadCurrent()).toMatchObject({ taskId: 'old', fingerprint: 'old-fp' })
   })
 
+  it('does not destroy the current run when replacing the same task id fails', () => {
+    const root = createRoot()
+    const cache = new AnalysisCache(root)
+    cache.publish({ taskId: 'same', fingerprint: 'old-fp', report: { version: 'old' }, files: {} })
+
+    expect(() => cache.publish({ taskId: 'same', fingerprint: 'new-fp', report: { version: 'new' }, files: { '../invalid.json': {} } })).toThrow(/invalid/i)
+    expect(cache.loadCurrent()).toMatchObject({ taskId: 'same', fingerprint: 'old-fp' })
+    expect(JSON.parse(fs.readFileSync(path.join(cache.runDirectory('same'), 'analysis-report.json'), 'utf8'))).toEqual({ version: 'old' })
+  })
+
   it('reports unknown after restart when no fingerprint can prove consistency', () => {
     const cache = new AnalysisCache(createRoot())
     cache.publish({ taskId: 'task-1', fingerprint: 'fp-1', report: {}, files: {} })

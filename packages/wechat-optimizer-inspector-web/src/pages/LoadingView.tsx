@@ -73,7 +73,7 @@ export default defineComponent({
               <dd class="mono">{analysis.state.task?.result?.outputDirectory ?? '分析完成后生成'}</dd>
               <dt>当前口径</dt>
               <dd>
-                <span class="measurement official">official</span>
+                <span class={`measurement ${analysis.state.report?.measurement ?? 'unknown'}`}>{analysis.state.report?.measurement ?? 'unknown'}</span>
                 （失败时不展示为正式结果）
               </dd>
             </div>

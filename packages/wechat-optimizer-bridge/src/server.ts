@@ -7,6 +7,7 @@ import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { AuthorizationManager } from './auth'
+import { createDefaultAnalysisManager } from './default-analysis'
 import { createBridgeHttpHandler } from './http'
 import { startProjectWatcher } from './watcher'
 import { resolveDefaultWebDistDir } from './web'
@@ -22,6 +23,7 @@ export interface StartBridgeOptions extends Omit<BridgeHttpOptions, 'auth' | 'ev
   /** Set `false` to disable the bundled Vue Inspector UI. */
   web?: { distDir?: string } | false
   analysis?: AnalysisManager
+  mutation?: { allowMutations?: boolean }
 }
 
 export interface BridgeServer {
@@ -40,7 +42,7 @@ export async function startBridgeServer(options: StartBridgeOptions): Promise<Br
   const allowedOrigins = options.allowedOrigins ? [...options.allowedOrigins] : []
   const webDistDir = options.web === false ? undefined : options.web?.distDir ?? resolveDefaultWebDistDir()
   const web = webDistDir ? { distDir: path.resolve(webDistDir) } : undefined
-  const analysis = options.analysis
+  const analysis = options.analysis ?? await createDefaultAnalysisManager(options.root)
   const server = createServer(createBridgeHttpHandler({ ...options, allowedOrigins, auth, events, web, analysis }))
   const websocket = attachBridgeWebSocket(server, {
     auth,

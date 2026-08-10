@@ -3,8 +3,9 @@ import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ANALYSIS_STATES, AnalysisOrchestrator, UI_NODE_BY_STATE } from './analysis-orchestrator'
+import { ANALYSIS_STATES, AnalysisOrchestrator, terminateProcessTree, UI_NODE_BY_STATE } from './analysis-orchestrator'
 
 const temporaryRoots: string[] = []
 afterEach(() => {
@@ -48,6 +49,14 @@ function fakeSpawn() {
 }
 
 describe('analysisOrchestrator', () => {
+  it('terminates the Unix process group and falls back to the child handle', () => {
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => true)
+    const child = { pid: 1234, kill: vi.fn() }
+    terminateProcessTree(child, 'linux')
+    expect(kill).toHaveBeenCalledWith(-1234, 'SIGTERM')
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM')
+    kill.mockRestore()
+  })
   it('runs eight internal states and maps them to seven UI nodes', async () => {
     fixtureRoot = fixture()
     const events: string[] = []

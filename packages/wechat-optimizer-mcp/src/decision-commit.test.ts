@@ -53,3 +53,14 @@ it('commits only previewed config files and consumes the token once', () => {
   expect(() => commitDecisionPreview({ projectRoot: root, preview, token: preview.token, reportId: preview.reportId, revision: preview.revision, reportStatus: 'fresh', runGit })).toThrow(/already been used/i)
   fs.rmSync(root, { recursive: true, force: true })
 })
+
+it('uses the server-registered preview contents instead of a caller-forged preview', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-decision-forged-'))
+  const preview = createDecisionPreview({ projectRoot: root, reportId: 'report-forged', revision: 'revision-forged', reportStatus: 'fresh', measurement: 'official', files: { 'inspector.config.ts': 'export default { safe: true }' }, decisions: [] })
+  const forged = { ...preview, contents: { 'inspector.config.ts': 'export default { forged: true }' } }
+  const runGit = (args: string[]) => args[0] === 'commit' ? 'commit-forged' : ''
+  commitDecisionPreview({ projectRoot: root, preview: forged, token: preview.token, reportId: preview.reportId, revision: preview.revision, reportStatus: 'fresh', runGit })
+  expect(fs.readFileSync(path.join(root, 'inspector.config.ts'), 'utf8')).toContain('safe: true')
+  expect(fs.readFileSync(path.join(root, 'inspector.config.ts'), 'utf8')).not.toContain('forged: true')
+  fs.rmSync(root, { recursive: true, force: true })
+})

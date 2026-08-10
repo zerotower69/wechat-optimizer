@@ -50,6 +50,7 @@ export interface DecisionCommitOptions {
 
 const CONFIG_FILE = /^(?:inspector\.config\.(?:ts|mts|mjs|js|json)|\.inspector\/[^/]+\.json)$/
 const consumedTokens = new Set<string>()
+const registeredPreviews = new Map<string, DecisionPreview>()
 
 export function createDecisionPreview(input: DecisionPreviewInput): DecisionPreview {
   if (input.reportStatus !== 'fresh')
@@ -70,7 +71,7 @@ export function createDecisionPreview(input: DecisionPreviewInput): DecisionPrev
       diff: createDiff(exists ? fs.readFileSync(absolutePath, 'utf8') : '', content, filePath),
     }
   })
-  return {
+  const preview = {
     token: randomBytes(24).toString('hex'),
     reportId: input.reportId,
     revision: input.revision,
@@ -78,10 +79,12 @@ export function createDecisionPreview(input: DecisionPreviewInput): DecisionPrev
     budgetConclusion: input.budgetConclusion ?? (input.measurement === 'official' ? 'Awaiting budget verification.' : 'Static estimate only; no measured savings claimed.'),
     files,
     trailers: [`Optimizer-Report: ${input.reportId}`, `Optimizer-Revision: ${input.revision}`, `Optimizer-Measurement: ${input.measurement}`],
-    destructive: true,
+    destructive: true as const,
     expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     contents: { ...input.files },
   }
+  registeredPreviews.set(preview.token, preview)
+  return preview
 }
 
 export function commitDecisionPreview(options: DecisionCommitOptions): { committed: true, commit: string, files: string[] } {
@@ -93,8 +96,12 @@ export function commitDecisionPreview(options: DecisionCommitOptions): { committ
     throw new Error('Decision preview is no longer valid for the current fresh report.')
   if (Date.parse(options.preview.expiresAt) <= Date.now())
     throw new Error('Decision preview token has expired.')
-  const result = commitFiles(options, options.preview.contents)
+  const registered = registeredPreviews.get(options.token)
+  if (!registered)
+    throw new Error('Decision preview token is not registered.')
+  const result = commitFiles({ ...options, preview: registered }, registered.contents)
   consumedTokens.add(options.token)
+  registeredPreviews.delete(options.token)
   return result
 }
 
@@ -107,8 +114,12 @@ export function commitDecisionPreviewWithFiles(options: DecisionCommitOptions & 
     throw new Error('Decision preview is no longer valid for the current fresh report.')
   if (Date.parse(options.preview.expiresAt) <= Date.now())
     throw new Error('Decision preview token has expired.')
-  const result = commitFiles(options, options.contents)
+  const registered = registeredPreviews.get(options.token)
+  if (!registered)
+    throw new Error('Decision preview token is not registered.')
+  const result = commitFiles({ ...options, preview: registered }, registered.contents)
   consumedTokens.add(options.token)
+  registeredPreviews.delete(options.token)
   return result
 }
 
