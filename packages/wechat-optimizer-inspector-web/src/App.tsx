@@ -1,17 +1,23 @@
 import { defineComponent, onMounted, onUnmounted, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
+import AuthGate from './components/AuthGate'
 import SourceModalHost from './components/SourceModalHost'
 import StatusBar from './components/StatusBar'
+import { useAnalysis } from './state/analysis'
 import { useBridge } from './state/bridge'
 
 export default defineComponent({
   name: 'InspectorApp',
   setup() {
     const bridge = useBridge()
+    const analysis = useAnalysis(bridge.ensureApp().client)
     const router = useRouter()
 
     onMounted(() => {
-      void bridge.init()
+      void bridge.init().then(() => {
+        if (bridge.state.phase === 'ready')
+          void analysis.refresh()
+      })
     })
 
     watch(() => bridge.state.phase, (phase) => {
@@ -34,9 +40,11 @@ export default defineComponent({
 
     return () => {
       const phase = bridge.state.phase
-      const content = phase === 'booting' || phase === 'connecting' || phase === 'gate'
-        ? <div class="placeholder">正在连接 Bridge…</div>
-        : <RouterView />
+      const content = phase === 'gate'
+        ? <AuthGate />
+        : phase === 'booting' || phase === 'connecting'
+          ? <div class="placeholder">正在连接 Bridge…</div>
+          : <RouterView />
       return (
         <div class="app-shell">
           <StatusBar />
