@@ -1,3 +1,4 @@
+import type { NetworkEvents } from 'vis-network'
 import type { NetworkFactory, NetworkLike, NetworkPosition } from '../components/PhysicsGraph'
 import { DataSet } from 'vis-data'
 import { Network } from 'vis-network'
@@ -15,8 +16,8 @@ export function createVisNetworkFactory(): NetworkFactory {
       const edges = new DataSet<VisItem>([])
       const network = new Network(container, { nodes, edges } as never, options as never)
       const api: NetworkLike = {
-        on: (event, handler) => network.on(event, handler as never),
-        off: (event, handler) => network.off(event, handler as never),
+        on: (event, handler) => network.on(event as NetworkEvents, handler as never),
+        off: (event, handler) => network.off(event as NetworkEvents, handler as never),
         destroy: () => network.destroy(),
         setData: (data) => {
           syncDataSet(nodes, data.nodes as VisItem[])
