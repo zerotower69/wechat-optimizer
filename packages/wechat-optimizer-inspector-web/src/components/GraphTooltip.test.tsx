@@ -1,0 +1,48 @@
+// src/components/GraphTooltip.test.tsx
+// @vitest-environment happy-dom
+import type { SemanticGraphNode } from '../lib/graph-adapter'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import GraphTooltip from './GraphTooltip'
+
+function makeNode(overrides: Partial<SemanticGraphNode> = {}): SemanticGraphNode {
+  return {
+    id: 'pages/a.vue',
+    path: 'pages/a.vue',
+    label: 'pages/a.vue',
+    source: 'source',
+    fileType: 'vue',
+    subpackage: 'pagesA',
+    isEntry: false,
+    sourceTags: ['SOURCE'],
+    statusTags: ['CONFLICT', 'ENTRY'],
+    inDegree: 3,
+    outDegree: 2,
+    radius: 15,
+    ...overrides,
+  }
+}
+
+describe('graphTooltip', () => {
+  it('renders nothing without a node', () => {
+    const wrapper = mount(GraphTooltip, { props: { node: undefined, x: 0, y: 0 } })
+    expect(wrapper.html()).toBe('<!--v-if-->')
+  })
+
+  it('shows summary, ownership, degrees and primary tag', () => {
+    const wrapper = mount(GraphTooltip, { props: { node: makeNode(), x: 20, y: 30 } })
+    const text = wrapper.text()
+    expect(text).toContain('pages/a.vue')
+    expect(text).toContain('Vue')
+    expect(text).toContain('pagesA')
+    expect(text).toContain('3 入 / 2 出')
+    expect(text).toContain('CONFLICT')
+    expect(text).toContain('SOURCE')
+    expect(wrapper.find('.graph-tooltip').attributes('style')).toContain('left: 34px')
+  })
+
+  it('falls back to main package label', () => {
+    const wrapper = mount(GraphTooltip, { props: { node: makeNode({ subpackage: undefined, chunk: undefined }), x: 0, y: 0 } })
+    expect(wrapper.text()).toContain('主包')
+  })
+})
