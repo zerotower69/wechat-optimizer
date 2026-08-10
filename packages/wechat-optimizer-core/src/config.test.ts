@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createOptimizationControl, defineInspectorConfig, loadInspectorConfig } from './config'
+import { createOptimizationControl, defineInspectorConfig, loadInspectorConfig, resolveAnalysisConfig } from './config'
 
 const fixtures: string[] = []
 
@@ -64,5 +64,24 @@ describe('inspector config', () => {
   it('returns the original object from defineInspectorConfig', () => {
     const config = defineInspectorConfig({ optimizer: { logger: false } })
     expect(config.optimizer.logger).toBe(false)
+  })
+
+  it('tracks config sources and keeps mutation flags explicit', () => {
+    const root = createFixture({})
+    const loaded = loadInspectorConfig({ root })
+    const resolved = resolveAnalysisConfig({
+      config: loaded.config,
+      configSource: loaded.source,
+      defaults: {
+        baseline: { executable: 'pnpm', args: ['build'], shell: false, outputDirectory: 'dist/base' },
+        optimized: { executable: 'pnpm', args: ['build:optimized'], shell: false, outputDirectory: 'dist/opt' },
+      },
+      overrides: { mcp: { allowMutations: true } },
+    })
+
+    expect(resolved.settings.mcp).toEqual({ allowMutations: true, allowGitMutations: false })
+    expect(resolved.sources['baseline.executable']).toMatchObject({ source: 'default' })
+    expect(resolved.sources['mcp.allowMutations']).toMatchObject({ source: 'override' })
+    expect(resolved.sources['mcp.allowGitMutations']).toMatchObject({ source: 'default' })
   })
 })

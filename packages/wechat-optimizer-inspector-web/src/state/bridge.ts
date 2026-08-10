@@ -151,7 +151,15 @@ export function createBridgeStore(options: BridgeStoreOptions = {}) {
     await init()
   }
 
-  return { state, init, connect, authorize, requestNewCode, retry, disconnect, setBaseUrl, ensureApp }
+  async function inspectProject(): Promise<Record<string, unknown>> {
+    return ensureApp().client.inspect()
+  }
+
+  async function configSnapshot(): Promise<Record<string, unknown>> {
+    return ensureApp().client.config() as Promise<Record<string, unknown>>
+  }
+
+  return { state, init, connect, authorize, requestNewCode, retry, disconnect, setBaseUrl, ensureApp, inspectProject, configSnapshot }
 }
 
 export type BridgeStore = ReturnType<typeof createBridgeStore>

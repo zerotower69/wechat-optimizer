@@ -1,5 +1,5 @@
-import type { CustomAdapter } from './adapter'
-import type { BuildSettings } from './schema'
+import type { BuildCommand, CustomAdapter } from './adapter'
+import type { BuildSettings, McpMutationSettings } from './schema'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createJiti } from 'jiti'
@@ -39,6 +39,7 @@ export interface OptimizerConfig {
 export interface InspectorConfig {
   optimizer: OptimizerConfig
   analysis?: AnalysisConfig
+  mcp?: Partial<McpMutationSettings>
   source?: Record<string, unknown>
   bridge?: Record<string, unknown>
 }
@@ -48,6 +49,18 @@ export interface AnalysisConfig {
   customAdapter?: CustomAdapter
   build?: BuildSettings
   options?: Record<string, unknown>
+}
+
+export type ConfigValueSource = 'default' | 'detected' | 'config' | 'override'
+
+export interface ConfigValueOrigin {
+  source: ConfigValueSource
+  path?: string
+}
+
+export interface ResolvedAnalysisConfig {
+  settings: BuildSettings
+  sources: Readonly<Record<string, ConfigValueOrigin>>
 }
 
 export interface ConfigDiagnostic {
@@ -81,6 +94,40 @@ export interface OptimizationControl {
 
 export function defineInspectorConfig<T extends InspectorConfig>(config: T): T {
   return config
+}
+
+export function resolveAnalysisConfig(options: {
+  config?: InspectorConfig
+  configSource?: string
+  defaults: BuildSettings
+  overrides?: { build?: Partial<BuildSettings>, mcp?: Partial<McpMutationSettings> }
+}): ResolvedAnalysisConfig {
+  const configBuild = options.config?.analysis?.build
+  const overrideBuild = options.overrides?.build
+  const settings = {
+    baseline: mergeBuildCommand(options.defaults.baseline, configBuild?.baseline, overrideBuild?.baseline),
+    optimized: mergeBuildCommand(options.defaults.optimized, configBuild?.optimized, overrideBuild?.optimized),
+    budgets: { ...(options.defaults.budgets ?? {}), ...(configBuild?.budgets ?? {}), ...(overrideBuild?.budgets ?? {}) },
+    mcp: { allowMutations: false, allowGitMutations: false, ...(options.config?.mcp ?? {}), ...(options.overrides?.mcp ?? {}) },
+  } as BuildSettings
+  const sources: Record<string, ConfigValueOrigin> = {}
+  for (const stage of ['baseline', 'optimized'] as const) {
+    for (const field of ['executable', 'args', 'shell', 'outputDirectory', 'cwd', 'environment'] as const) {
+      const source = overrideBuild?.[stage] && field in overrideBuild[stage]
+        ? 'override'
+        : configBuild?.[stage] && field in configBuild[stage]
+          ? 'config'
+          : 'default'
+      sources[`${stage}.${field}`] = { source, ...(source === 'config' && options.configSource ? { path: `${options.configSource}:analysis.build.${stage}.${field}` } : {}) }
+    }
+  }
+  sources['mcp.allowMutations'] = { source: options.overrides?.mcp && 'allowMutations' in options.overrides.mcp ? 'override' : options.config?.mcp && 'allowMutations' in options.config.mcp ? 'config' : 'default' }
+  sources['mcp.allowGitMutations'] = { source: options.overrides?.mcp && 'allowGitMutations' in options.overrides.mcp ? 'override' : options.config?.mcp && 'allowGitMutations' in options.config.mcp ? 'config' : 'default' }
+  return { settings, sources }
+}
+
+function mergeBuildCommand(defaults: BuildCommand, config?: Partial<BuildCommand>, override?: Partial<BuildCommand>): BuildCommand {
+  return { ...defaults, ...config, ...override, args: override?.args ?? config?.args ?? defaults.args }
 }
 
 export function createOptimizationControl(options: OptimizationControlOptions = {}): OptimizationControl {
@@ -162,6 +209,8 @@ function normalizeConfig(value: unknown): InspectorConfig {
   if (config.analysis && typeof config.analysis === 'object') {
     normalized.analysis = config.analysis as AnalysisConfig
   }
+  if (config.mcp && typeof config.mcp === 'object')
+    normalized.mcp = config.mcp as Partial<McpMutationSettings>
   if (config.bridge && typeof config.bridge === 'object') {
     normalized.bridge = config.bridge as Record<string, unknown>
   }

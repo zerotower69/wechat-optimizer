@@ -4,6 +4,7 @@ import type { GraphStageReport } from '../lib/graph-model'
 import type { StrategyDecisionInput } from '../lib/node-decisions'
 import { loadAnalysisBundle } from '@zero/wechat-optimizer-inspector/client'
 import { computed, defineComponent, onMounted, ref, watch } from 'vue'
+import BuildSettingsPanel from '../components/BuildSettingsPanel'
 import DependencyGraph from '../components/DependencyGraph'
 import DiagnosticsList from '../components/DiagnosticsList'
 import GraphSelectionPanel from '../components/GraphSelectionPanel'
@@ -170,6 +171,7 @@ export default defineComponent({
             : <div class="placeholder graph-placeholder">当前阶段没有标准化 Graph 数据</div>}
 
           <div class="analysis-details">
+            <BuildSettingsPanel />
             <div class="section">
               <h2>
                 诊断（

@@ -1,4 +1,7 @@
+import type { BuildStage } from './adapter'
+import type { ConfigValueOrigin } from './config'
 import type { ReportStage } from './report'
+import type { BuildSettings } from './schema'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getAvailableReportStages, loadOptimizerReports } from './report'
@@ -37,6 +40,35 @@ export interface AnalysisProject {
   root: string
   manifest?: unknown
   packageManager?: PackageManager
+}
+
+export interface ResolvedProjectBuildSettings {
+  adapter: { id: string, confidence?: number, reasons: readonly string[] }
+  settings: BuildSettings
+  sources: Readonly<Record<string, ConfigValueOrigin>>
+}
+
+export function resolveProjectBuildSettings(options: {
+  root: string
+  detected: { id: string, confidence?: number, reasons: readonly string[], stages: readonly BuildStage[] }
+  config?: { build?: Partial<BuildSettings> }
+}): ResolvedProjectBuildSettings {
+  const [baseline, optimized] = options.detected.stages
+  if (!baseline || !optimized)
+    throw new TypeError('Detected project adapter must provide baseline and optimized build stages.')
+  const config = options.config?.build
+  const settings = {
+    baseline: { ...baseline.command, outputDirectory: baseline.outputDirectory, ...config?.baseline },
+    optimized: { ...optimized.command, outputDirectory: optimized.outputDirectory, ...config?.optimized },
+    budgets: config?.budgets,
+    mcp: { allowMutations: false, allowGitMutations: false },
+  } as BuildSettings
+  const sources: Record<string, ConfigValueOrigin> = { adapter: { source: 'detected' } }
+  for (const stage of ['baseline', 'optimized'] as const) {
+    for (const field of ['executable', 'args', 'shell', 'outputDirectory', 'cwd', 'environment'] as const)
+      sources[`${stage}.${field}`] = { source: config?.[stage] && field in config[stage] ? 'config' : 'detected' }
+  }
+  return { adapter: { id: options.detected.id, confidence: options.detected.confidence, reasons: options.detected.reasons }, settings, sources }
 }
 
 interface PagesConfig {

@@ -2,6 +2,8 @@ import type { HomeDashboard } from '@zero/wechat-optimizer-inspector/client'
 import { loadHomeDashboard } from '@zero/wechat-optimizer-inspector/client'
 import { defineComponent, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import BudgetTable from '../components/BudgetTable'
+import BuildSettingsPanel from '../components/BuildSettingsPanel'
 import SizeImpactChart from '../components/SizeImpactChart'
 import SizeShareDonut from '../components/SizeShareDonut'
 import { formatBytes, formatDelta, formatPercent } from '../lib/format'
@@ -55,6 +57,7 @@ export default defineComponent({
         return <div class="placeholder">{loading.value ? '加载中…' : '暂无数据'}</div>
 
       const { manifest, summary, config, decisions, health } = dashboard.value
+      const configSnapshot = config as typeof config & { budgets?: { totalBytes?: number, warningBytes?: number, growthPercent?: number, packageBytes?: Record<string, number> } }
       const stages = summary?.stages ?? {}
       const availableStages = summary?.availableStages ?? []
 
@@ -114,6 +117,17 @@ export default defineComponent({
           <section class="overview-visuals">
             <SizeImpactChart comparison={comparison} />
             <SizeShareDonut comparison={comparison} />
+          </section>
+
+          <section class="overview-meta-grid">
+            <BuildSettingsPanel />
+            <article class="meta-panel">
+              <div class="panel-heading">
+                <strong>analysis.budgets</strong>
+                <small>{configSnapshot?.source ?? 'default'}</small>
+              </div>
+              <BudgetTable comparison={comparison} budgets={configSnapshot?.budgets} measurement="official" />
+            </article>
           </section>
 
           <section class="overview-meta-grid">
