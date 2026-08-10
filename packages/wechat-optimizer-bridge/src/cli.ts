@@ -13,7 +13,6 @@ async function run() {
     root: path.resolve(projectRoot),
     host: '127.0.0.1',
     port: 4173,
-    web: false,
   })
   bridge.events.on('authorization.requested', (request: { code?: unknown, expiresAt?: unknown }) => {
     if (typeof request.code !== 'string')
