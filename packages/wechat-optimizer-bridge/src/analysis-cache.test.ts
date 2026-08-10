@@ -54,6 +54,14 @@ describe('analysisCache', () => {
     expect(fs.existsSync(path.join(root, 'node_modules/.cache/zero-wechat-optimizer/runs/new'))).toBe(false)
   })
 
+  it('keeps the old current pointer when publishing a failed run', () => {
+    const cache = new AnalysisCache(createRoot())
+    cache.publish({ taskId: 'old', fingerprint: 'old-fp', report: { taskId: 'old' }, files: {} })
+
+    expect(() => cache.publish({ taskId: 'new', fingerprint: 'new-fp', report: {}, files: { '../invalid.json': {} } })).toThrow(/invalid/i)
+    expect(cache.loadCurrent()).toMatchObject({ taskId: 'old', fingerprint: 'old-fp' })
+  })
+
   it('reports unknown after restart when no fingerprint can prove consistency', () => {
     const cache = new AnalysisCache(createRoot())
     cache.publish({ taskId: 'task-1', fingerprint: 'fp-1', report: {}, files: {} })

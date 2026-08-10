@@ -118,4 +118,57 @@ describe('analysisOrchestrator', () => {
     expect(child.kill).toHaveBeenCalled()
     expect(spawn.mock.calls[0]?.[2]).toMatchObject({ shell: false })
   })
+
+  it('rejects build output directories outside the project root', async () => {
+    fixtureRoot = fixture()
+    const outsideAdapter = (): ProjectAdapter => ({
+      ...adapter(),
+      createPlan: () => ({
+        ...adapter().createPlan({} as never),
+        stages: [{ id: 'baseline', command: { executable: process.execPath, args: [], shell: false }, outputDirectory: '../outside' }, { id: 'optimized', command: { executable: process.execPath, args: [], shell: false }, outputDirectory: 'dist/after' }],
+      }),
+    })
+
+    const result = await new AnalysisOrchestrator({
+      root: fixtureRoot,
+      adapter: outsideAdapter(),
+      spawn: vi.fn() as never,
+      fingerprint: 'fp-1',
+      analyzer: { measure: async () => ({}), graph: async () => ({}) },
+    }).start()
+
+    expect(result).toMatchObject({ status: 'failed', error: { code: 'failed' } })
+    expect(result.error?.message).toMatch(/inside the project root/i)
+  })
+
+  it('redacts secrets from build logs', async () => {
+    fixtureRoot = fixture()
+    const child = new EventEmitter() as EventEmitter & { kill: ReturnType<typeof vi.fn>, stdout: EventEmitter, stderr: EventEmitter }
+    child.kill = vi.fn()
+    child.stdout = new EventEmitter()
+    child.stderr = new EventEmitter()
+    const events: string[] = []
+    const spawn = vi.fn(() => {
+      queueMicrotask(() => {
+        child.stdout.emit('data', 'token=super-secret Bearer abc123')
+        child.emit('close', 0, null)
+      })
+      return child
+    })
+
+    const result = await new AnalysisOrchestrator({
+      root: fixtureRoot,
+      adapter: adapter(),
+      spawn: spawn as never,
+      fingerprint: 'fp-1',
+      analyzer: { measure: async () => ({ measurement: 'estimated', totals: { size: 1, fileCount: 1 }, packages: [{ root: 'main', size: 1, fileCount: 1 }] }), graph: async () => ({}) },
+      onEvent: event => event.type === 'log' && events.push(event.message ?? ''),
+    }).start()
+
+    expect(result.status).toBe('succeeded')
+    expect(events.join('\n')).toContain('token=[REDACTED]')
+    expect(events.join('\n')).toContain('Bearer [REDACTED]')
+    expect(events.join('\n')).not.toContain('super-secret')
+    expect(events.join('\n')).not.toContain('abc123')
+  })
 })

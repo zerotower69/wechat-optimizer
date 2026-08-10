@@ -342,6 +342,7 @@ function normalizeWechatSizeAnalysis(analysis: WechatSizeAnalysis | undefined) {
     packages.set(item.root, { size: asFiniteNumber(item.size), fileCount: asFiniteNumber(item.fileCount) })
   }
   return {
+    measurement: analysis.measurement ?? 'estimated',
     totalSize: asFiniteNumber(analysis.totals?.size),
     fileCount: asFiniteNumber(analysis.totals?.fileCount),
     packages,

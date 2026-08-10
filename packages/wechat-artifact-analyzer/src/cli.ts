@@ -40,7 +40,6 @@ async function main() {
       diagnostics: report.diagnostics,
       packages: report.packages.map(item => ({ root: item.root, size: item.size, fileCount: item.fileCount })),
       totals: report.totals,
-      officialTools: report.officialTools,
       output: fs.realpathSync(output),
     }, null, 2))
     return

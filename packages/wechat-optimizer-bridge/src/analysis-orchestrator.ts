@@ -250,5 +250,5 @@ function normalizeError(error: unknown, fallbackCode: string) {
 }
 
 function redact(value: string): string {
-  return value.replace(/(?:token|password|secret|privatekey|authorization|cookie)[^\s,;]+/gi, '$1=[REDACTED]').replace(/(Bearer\s+)\S+/gi, '$1[REDACTED]')
+  return value.replace(/((?:token|password|secret|privatekey|authorization|cookie)\s*[=:]\s*)[^\s,;]+/gi, '$1[REDACTED]').replace(/(Bearer\s+)\S+/gi, '$1[REDACTED]')
 }

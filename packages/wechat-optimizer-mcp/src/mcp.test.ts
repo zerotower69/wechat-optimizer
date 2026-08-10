@@ -130,6 +130,19 @@ describe('createOptimizerMcpServer', () => {
         }
         expect(tool.annotations?.destructiveHint).toBe(false)
       }
+      expect(names).not.toContain('run_analysis')
+    }
+    finally {
+      await close()
+    }
+  })
+
+  it('labels default size comparisons as estimated rather than official', async () => {
+    const { client, close } = await connectMcp(createFixture())
+    try {
+      const comparison = parseToolResult(await client.callTool({ name: 'compare_optimization_stages', arguments: {} }))
+      expect(comparison.measurement).toBe('estimated')
+      expect(comparison.claim).toBe('static-estimate-only')
     }
     finally {
       await close()
