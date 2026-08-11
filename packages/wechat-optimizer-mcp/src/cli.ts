@@ -2,6 +2,7 @@
 import path from 'node:path'
 import process from 'node:process'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { startMcpHeartbeat } from './heartbeat'
 import { createOptimizerMcpServer } from './server'
 
 function getOption(name: string): string | undefined {
@@ -16,7 +17,23 @@ async function main() {
   }
   const projectRoot = path.resolve(getOption('--project-root') ?? process.cwd())
   const server = createOptimizerMcpServer(projectRoot)
-  await server.connect(new StdioServerTransport())
+  const heartbeat = startMcpHeartbeat(projectRoot, {
+    onError: error => console.error(`MCP heartbeat failed: ${error instanceof Error ? error.message : String(error)}`),
+  })
+  const shutdown = () => {
+    heartbeat.stop()
+    process.exit(0)
+  }
+  process.once('SIGINT', shutdown)
+  process.once('SIGTERM', shutdown)
+  process.once('exit', heartbeat.stop)
+  try {
+    await server.connect(new StdioServerTransport())
+  }
+  catch (error) {
+    heartbeat.stop()
+    throw error
+  }
 }
 
 main().catch((error) => {

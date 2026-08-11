@@ -1,4 +1,5 @@
-import type { BridgeAuthorizationStatus, BridgeCapabilities, BridgeConnectionState, BridgeEvent, RouteConnectionError } from '@zero/wechat-optimizer-inspector/client'
+import type { BridgeAuthorizationStatus, BridgeCapabilities, BridgeConnectionState, BridgeEvent, McpHeartbeatState, RouteConnectionError } from '@zero/wechat-optimizer-inspector/client'
+import type { AuthorizationStorage } from './authorization-session'
 import {
 
   RemoteInspectorApp,
@@ -6,6 +7,7 @@ import {
   toRouteError,
 } from '@zero/wechat-optimizer-inspector/client'
 import { reactive } from 'vue'
+import { clearAuthorizationSession, loadAuthorizationSession, saveAuthorizationSession } from './authorization-session'
 
 export type BridgePhase = 'booting' | 'gate' | 'connecting' | 'ready' | 'failed'
 
@@ -14,6 +16,7 @@ export interface BridgeState {
   phase: BridgePhase
   connection: BridgeConnectionState
   authorization: BridgeAuthorizationStatus
+  mcp: McpHeartbeatState
   capabilities?: BridgeCapabilities
   error?: RouteConnectionError
   authError?: string
@@ -25,6 +28,33 @@ export interface BridgeState {
 
 export interface BridgeStoreOptions {
   baseUrl?: string
+  storage?: AuthorizationStorage
+}
+
+export function resolveConnectedPhase(authorization: BridgeAuthorizationStatus): 'gate' | 'ready' {
+  return authorization.status === 'authorized' ? 'ready' : 'gate'
+}
+
+export function resolveBrowserAuthorization(authorization: BridgeAuthorizationStatus, hasToken: boolean): BridgeAuthorizationStatus {
+  if (authorization.status === 'authorized' && !hasToken)
+    return { status: 'revoked' }
+  return authorization
+}
+
+export function isAuthorizedBridgeReady(phase: BridgePhase, authorization: BridgeAuthorizationStatus): boolean {
+  return phase === 'ready' && authorization.status === 'authorized'
+}
+
+export function mcpStateFromEvent(event: BridgeEvent): McpHeartbeatState | undefined {
+  if (event.type !== 'mcp.status.changed' || !event.mcp || typeof event.mcp !== 'object')
+    return undefined
+  const value = event.mcp as Record<string, unknown>
+  if (value.status !== 'available' && value.status !== 'stale' && value.status !== 'offline')
+    return undefined
+  return {
+    status: value.status,
+    ...(typeof value.lastSeenAt === 'number' && Number.isFinite(value.lastSeenAt) ? { lastSeenAt: value.lastSeenAt } : {}),
+  }
 }
 
 export function createBridgeStore(options: BridgeStoreOptions = {}) {
@@ -33,15 +63,32 @@ export function createBridgeStore(options: BridgeStoreOptions = {}) {
     phase: 'booting',
     connection: 'idle',
     authorization: { status: 'revoked' },
+    mcp: { status: 'offline' },
     liveCount: 0,
   })
 
   let app: RemoteInspectorApp | undefined
+  const storage = options.storage ?? browserStorage()
+
+  function forgetAuthorization(): void {
+    clearAuthorizationSession(storage, state.baseUrl)
+    app?.client.setToken(undefined)
+    state.authorization = { status: 'revoked' }
+    state.pendingCode = undefined
+  }
+
+  function handleUnauthorized(): void {
+    forgetAuthorization()
+    state.phase = 'gate'
+  }
 
   function ensureApp(): RemoteInspectorApp {
     if (!app) {
-      app = new RemoteInspectorApp({ baseUrl: state.baseUrl })
+      app = new RemoteInspectorApp({ baseUrl: state.baseUrl, onUnauthorized: handleUnauthorized })
       app.onLiveUpdate((event) => {
+        const mcp = mcpStateFromEvent(event)
+        if (mcp)
+          state.mcp = mcp
         state.liveCount += 1
         state.lastLiveEvent = event
         state.lastLiveAt = Date.now()
@@ -62,14 +109,13 @@ export function createBridgeStore(options: BridgeStoreOptions = {}) {
     const snapshot = instance.snapshot
     state.connection = snapshot.connection
     if (snapshot.connection === 'connected' && snapshot.manifestLoaded) {
-      state.phase = 'ready'
+      state.phase = resolveConnectedPhase(state.authorization)
       state.error = undefined
       return true
     }
     state.error = snapshot.error ?? { kind: 'network', message: 'Bridge 连接失败。' }
     if (state.error.kind === 'unauthorized') {
-      instance.client.setToken(undefined)
-      state.authorization = { status: 'revoked' }
+      forgetAuthorization()
       return connect()
     }
     else {
@@ -83,10 +129,15 @@ export function createBridgeStore(options: BridgeStoreOptions = {}) {
     state.error = undefined
     state.authError = undefined
     const instance = ensureApp()
+    const storedSession = loadAuthorizationSession(storage, state.baseUrl)
+    instance.client.setToken(storedSession?.token)
     try {
       const health = await instance.client.health()
-      state.authorization = health.authorization
+      if (health.authorization.status !== 'authorized')
+        forgetAuthorization()
+      state.authorization = resolveBrowserAuthorization(health.authorization, instance.client.hasToken())
       state.capabilities = health.capabilities
+      state.mcp = health.mcp ?? { status: 'offline' }
     }
     catch (error) {
       state.error = toRouteError(error)
@@ -103,6 +154,9 @@ export function createBridgeStore(options: BridgeStoreOptions = {}) {
       const session = await instance.client.authorize(code.trim())
       if (!session.token)
         throw new Error('Bridge 未返回会话 Token。')
+      if (typeof session.expiresAt !== 'number')
+        throw new Error('Bridge 未返回会话有效期。')
+      saveAuthorizationSession(storage, state.baseUrl, { token: session.token, expiresAt: session.expiresAt })
       state.authorization = { status: 'authorized', expiresAt: session.expiresAt }
       return await connect()
     }
@@ -141,11 +195,13 @@ export function createBridgeStore(options: BridgeStoreOptions = {}) {
 
   async function setBaseUrl(value: string): Promise<void> {
     const baseUrl = normalizeBridgeUrl(value)
+    clearAuthorizationSession(storage, state.baseUrl)
     app?.disconnect()
     app = undefined
     state.baseUrl = baseUrl
     state.connection = 'idle'
     state.authorization = { status: 'revoked' }
+    state.mcp = { status: 'offline' }
     state.capabilities = undefined
     state.pendingCode = undefined
     await init()
@@ -168,6 +224,15 @@ function defaultBaseUrl(): string {
   if (typeof window !== 'undefined' && window.location?.origin)
     return window.location.origin
   return 'http://127.0.0.1:4173'
+}
+
+function browserStorage(): AuthorizationStorage | undefined {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : undefined
+  }
+  catch {
+    return undefined
+  }
 }
 
 export function normalizeBridgeUrl(value: string): string {

@@ -3,7 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>uni-app Bundle Optimizer Inspector</title>
+    <script>
+      (() => {
+        let stored = null
+        try { stored = localStorage.getItem('wechat-inspector.theme') } catch {}
+        const theme = stored === 'light' || stored === 'dark'
+          ? stored
+          : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme = theme
+      })()
+    </script>
+    <title>WeChat Optimizer Inspector</title>
   </head>
   <body>
     <div id="app"></div>

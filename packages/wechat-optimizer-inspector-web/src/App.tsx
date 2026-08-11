@@ -4,7 +4,7 @@ import AuthGate from './components/AuthGate'
 import SourceModalHost from './components/SourceModalHost'
 import StatusBar from './components/StatusBar'
 import { useAnalysis } from './state/analysis'
-import { useBridge } from './state/bridge'
+import { isAuthorizedBridgeReady, useBridge } from './state/bridge'
 
 export default defineComponent({
   name: 'InspectorApp',
@@ -14,11 +14,16 @@ export default defineComponent({
     const router = useRouter()
 
     onMounted(() => {
-      void bridge.init().then(() => {
-        if (bridge.state.phase === 'ready')
-          void analysis.refresh()
-      })
+      void bridge.init()
     })
+
+    watch(
+      [() => bridge.state.phase, () => bridge.state.authorization.status],
+      ([phase]) => {
+        if (isAuthorizedBridgeReady(phase, bridge.state.authorization))
+          void analysis.refresh()
+      },
+    )
 
     watch(() => bridge.state.phase, (phase) => {
       const current = router.currentRoute.value.path

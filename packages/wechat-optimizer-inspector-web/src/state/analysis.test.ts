@@ -3,6 +3,7 @@ import {
   ANALYSIS_STAGES,
   createAnalysisStore,
   getAnalysisRoute,
+  hasUnlockedAnalysis,
   normalizeAnalysisStatus,
 } from './analysis'
 
@@ -34,6 +35,12 @@ describe('analysis state', () => {
   it('sends stale, failed, and unknown reports back to inspection', () => {
     for (const status of ['stale', 'failed', 'unknown'] as const)
       expect(getAnalysisRoute(status, '/analysis')).toBe('/inspect')
+  })
+
+  it('unlocks result navigation only after a fresh report is published', () => {
+    expect(hasUnlockedAnalysis('fresh')).toBe(true)
+    for (const status of ['unknown', 'running', 'stale', 'failed'] as const)
+      expect(hasUnlockedAnalysis(status)).toBe(false)
   })
 
   it('persists the status and target for a browser refresh', () => {

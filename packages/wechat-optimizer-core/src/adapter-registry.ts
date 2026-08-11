@@ -62,7 +62,7 @@ export function resolveProjectAdapter(options: ResolveProjectAdapterOptions): Re
     adapter: protectAdapter(best[0].adapter, options.project),
     source: 'builtin',
     candidates: candidates.map(candidate => candidate.adapter),
-    diagnostics: createDiagnostics(candidates.flatMap(candidate => candidate.diagnostics)),
+    diagnostics: createDiagnostics(best[0].diagnostics),
   }
 }
 

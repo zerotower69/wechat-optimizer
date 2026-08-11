@@ -29,7 +29,7 @@ describe('toVisPhysicsOptions', () => {
     expect(vis.solver).toBe('forceAtlas2Based')
     expect(vis.maxVelocity).toBe(146)
     expect(vis.timestep).toBe(0.35)
-    expect(vis.stabilization).toEqual({ enabled: true, iterations: 200 })
+    expect(vis.stabilization).toEqual({ enabled: true, iterations: 200, fit: false })
     expect(vis.forceAtlas2Based).toMatchObject({ gravitationalConstant: -50, springLength: 100 })
   })
 })

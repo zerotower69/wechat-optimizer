@@ -1,19 +1,7 @@
 // src/lib/graph-export.ts
 import type { SemanticGraph, SemanticGraphNode } from './graph-adapter'
 import type { GraphPalettePreferences } from './graph-preferences'
-
-const FILE_TYPE_GLYPH: Record<string, string> = {
-  vue: 'V',
-  ts: 'TS',
-  js: 'JS',
-  json: '{}',
-  css: '#',
-  wxml: '<>',
-  wxss: '#',
-  image: 'IMG',
-  font: 'F',
-  other: '·',
-}
+import { graphNodeDisplayRadius, graphNodeGlyph } from './graph-node-renderer'
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -71,10 +59,11 @@ export function buildSvgSnapshot(input: SvgSnapshotInput): string {
   let maxY = Number.NEGATIVE_INFINITY
   for (const node of positioned) {
     const position = input.positions[node.id]
-    minX = Math.min(minX, position.x - node.radius)
-    minY = Math.min(minY, position.y - node.radius)
-    maxX = Math.max(maxX, position.x + node.radius)
-    maxY = Math.max(maxY, position.y + node.radius)
+    const radius = graphNodeDisplayRadius(node.radius)
+    minX = Math.min(minX, position.x - radius)
+    minY = Math.min(minY, position.y - radius)
+    maxX = Math.max(maxX, position.x + radius)
+    maxY = Math.max(maxY, position.y + radius)
   }
   const width = Math.ceil(maxX - minX + padding * 2)
   const height = Math.ceil(maxY - minY + padding * 2)
@@ -91,8 +80,8 @@ export function buildSvgSnapshot(input: SvgSnapshotInput): string {
     const position = input.positions[node.id]
     const stroke = paletteColor(node, input.palette)
     const dash = node.source === 'unresolved' ? ' stroke-dasharray="4 4"' : ''
-    const glyph = FILE_TYPE_GLYPH[node.fileType] ?? '·'
-    return `<circle cx="${tx(position.x)}" cy="${ty(position.y)}" r="${node.radius}" fill="#182431" stroke="${stroke}" stroke-width="2"${dash} />`
+    const glyph = graphNodeGlyph(node.fileType)
+    return `<circle cx="${tx(position.x)}" cy="${ty(position.y)}" r="${graphNodeDisplayRadius(node.radius)}" fill="#182431" stroke="${stroke}" stroke-width="2"${dash} />`
       + `<text x="${tx(position.x)}" y="${ty(position.y) + 4}" text-anchor="middle" fill="#E4EDF5" font-size="10" font-family="ui-monospace, Menlo, monospace">${glyph}</text>`
   })
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`

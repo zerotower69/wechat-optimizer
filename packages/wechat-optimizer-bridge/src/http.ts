@@ -1,16 +1,18 @@
-import type { NormalizedStrategyDecision } from '@zero/wechat-optimizer-core'
+import type { NormalizedStrategyDecision, OptimizerReports, WechatSizeAnalysis } from '@zero/wechat-optimizer-core'
 import type { EventEmitter } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AnalysisManager } from './analysis-orchestrator'
 import type { AuthorizationManager } from './auth'
+import type { DependencyInstallRunner } from './dependency-service'
 import type { EditorSpawn } from './editor'
 import { Buffer } from 'node:buffer'
 import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createDiagnostics, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@zero/wechat-optimizer-core'
+import { createDiagnostics, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readMcpHeartbeatStatus, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@zero/wechat-optimizer-core'
+import { DependencyService, DependencyServiceError } from './dependency-service'
 import { EditorOpenError, openInEditor } from './editor'
-import { ensureInspectorConfig, inspectProject } from './project-inspection'
+import { ensureInspectorConfig, inspectArtifactPreview, inspectProject } from './project-inspection'
 import { serveWebAsset } from './web'
 
 export interface BridgeHttpOptions {
@@ -23,6 +25,8 @@ export interface BridgeHttpOptions {
   web?: { distDir: string }
   analysis?: AnalysisManager
   mutation?: { allowMutations?: boolean }
+  dependency?: { allowInstall?: boolean, fetch?: typeof globalThis.fetch, registryUrl?: string, run?: DependencyInstallRunner }
+  mcpState?: () => { status: 'available' | 'stale' | 'offline', lastSeenAt?: number }
 }
 
 export function createBridgeHttpHandler(options: BridgeHttpOptions) {
@@ -33,6 +37,7 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
     return body.revision === revisionOf(inspection.plan) && sameJson(body.plan, inspection.plan)
   }
   const configPreviewTokens = new Map<string, { revision: string, expiresAt: number }>()
+  const dependencies = new DependencyService({ root: options.root, fetch: options.dependency?.fetch, registryUrl: options.dependency?.registryUrl, run: options.dependency?.run })
   return (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://bridge.local')
     const origin = request.headers.origin
@@ -58,19 +63,22 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
         service: 'wechat-inspector',
         protocolVersion: '1',
         authorization: options.auth.status(),
+        mcp: options.mcpState?.() ?? readMcpHeartbeatStatus(options.root),
         capabilities: {
           project: true,
           report: true,
           sourceRead: true,
           sourceOpen: options.source?.allowOpen !== false,
           analysis: true,
+          dependencies: true,
+          packageInstall: options.dependency?.allowInstall === true,
         },
       })
     }
     if (request.method === 'GET' && url.pathname === '/api/analysis/status') {
       if (!requireAuthorization())
         return
-      return sendJson(response, 200, { task: options.analysis?.status() ?? null, cache: options.analysis?.cache.getStatus() ?? { status: 'unknown' } })
+      return sendJson(response, 200, { task: options.analysis?.status() ?? null, cache: options.analysis?.cache.getStatus(options.analysis.fingerprint) ?? { status: 'unknown' } })
     }
     if (request.method === 'POST' && url.pathname === '/api/analysis/start') {
       if (!requireAuthorization())
@@ -125,7 +133,7 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
     }
     if (request.method === 'GET' && url.pathname === '/api/project/inspect') {
       const inspection = inspectProject({ root: options.root })
-      return sendJson(response, 200, { project: inspection.project, adapter: inspection.adapter?.id, adapterSource: inspection.adapterSource, candidates: inspection.candidates.map(candidate => ({ id: candidate.id })), plan: inspection.plan, revision: revisionOf(inspection.plan), config: inspection.config.source, diagnostics: inspection.detectionDiagnostics })
+      return inspectArtifactPreview({ root: options.root, plan: inspection.plan }).then(preview => sendJson(response, 200, { project: inspection.project, adapter: inspection.adapter?.id, adapterSource: inspection.adapterSource, candidates: inspection.candidates.map(candidate => ({ id: candidate.id })), plan: inspection.plan, revision: revisionOf(inspection.plan), config: inspection.config.source, configPath: inspection.config.source ? path.resolve(options.root, inspection.config.source) : undefined, diagnostics: inspection.detectionDiagnostics, preview }))
     }
     if (request.method === 'POST' && url.pathname === '/api/project/config') {
       if (!requireAuthorization())
@@ -183,8 +191,44 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
     if (request.method === 'GET' && url.pathname === '/api/project/package') {
       return sendJson(response, 200, describeProjectPackage(options.root, { path: url.searchParams.get('path') ?? undefined, packageName: url.searchParams.get('packageName') ?? undefined }))
     }
+    if (request.method === 'GET' && url.pathname === '/api/project/dependencies') {
+      if (!requireAuthorization())
+        return
+      return handleDependencyResponse(response, () => Promise.resolve({ ...dependencies.manifest(), installEnabled: options.dependency?.allowInstall === true }))
+    }
+    if (request.method === 'GET' && url.pathname.startsWith('/api/project/dependencies/versions/')) {
+      if (!requireAuthorization())
+        return
+      const name = decodeURIComponent(url.pathname.slice('/api/project/dependencies/versions/'.length))
+      return handleDependencyResponse(response, () => dependencies.versions(name))
+    }
+    if (request.method === 'GET' && url.pathname.startsWith('/api/project/dependencies/compatibility/')) {
+      if (!requireAuthorization())
+        return
+      const suffix = url.pathname.slice('/api/project/dependencies/compatibility/'.length)
+      const separator = suffix.lastIndexOf('/')
+      const name = decodeURIComponent(suffix.slice(0, separator))
+      const version = decodeURIComponent(suffix.slice(separator + 1))
+      return handleDependencyResponse(response, () => dependencies.compatibility(name, version))
+    }
+    if (request.method === 'POST' && url.pathname === '/api/project/dependencies/install') {
+      if (!requireAuthorization())
+        return
+      if (options.dependency?.allowInstall !== true)
+        return sendJson(response, 403, { error: 'package-install-disabled', message: 'Restart Bridge with --allow-package-install to enable dependency installation.' })
+      return readBody(request).then(body => handleDependencyResponse(response, async () => {
+        const result = await dependencies.install({
+          name: typeof body.name === 'string' ? body.name : '',
+          version: typeof body.version === 'string' ? body.version : '',
+          section: body.section as never,
+          confirmation: typeof body.confirmation === 'string' ? body.confirmation : '',
+        })
+        options.events?.emit('project.dependencies.changed', { name: result.name, version: result.version, section: result.section, at: Date.now() })
+        return result
+      }))
+    }
     if (request.method === 'GET' && url.pathname === '/api/report/summary') {
-      const reports = loadOptimizerReports(options.root)
+      const reports = loadOverviewReports(options.root, options.analysis)
       const summary = summarizeOptimizerReports(reports)
       return sendJson(response, 200, {
         stages: summary.stages,
@@ -264,6 +308,26 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
   }
 }
 
+function loadOverviewReports(root: string, analysis?: AnalysisManager): OptimizerReports {
+  const reports = loadOptimizerReports(root)
+  const current = analysis?.cache.loadCurrent()
+  if (!analysis || !current)
+    return reports
+  const published = readCacheJson(analysis.cache.runDirectory(current.taskId), 'analysis-report.json')
+  if (!published || typeof published !== 'object')
+    return reports
+  const report = published as Record<string, unknown>
+  return {
+    ...reports,
+    wechatBefore: asWechatSizeAnalysis(report.before) ?? reports.wechatBefore,
+    wechatAfter: asWechatSizeAnalysis(report.after) ?? reports.wechatAfter,
+  }
+}
+
+function asWechatSizeAnalysis(value: unknown): WechatSizeAnalysis | undefined {
+  return value && typeof value === 'object' ? value as WechatSizeAnalysis : undefined
+}
+
 function resolveOpenLocation(root: string, body: Record<string, unknown>, allowRead?: readonly string[]) {
   if (typeof body.path === 'string' && body.path) {
     return { path: body.path, line: undefined as number | undefined, column: undefined as number | undefined }
@@ -288,6 +352,16 @@ function filterDecisions(decisions: readonly unknown[], params: URLSearchParams)
 function sendJson(response: ServerResponse, status: number, body: unknown) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   response.end(JSON.stringify(body))
+}
+async function handleDependencyResponse(response: ServerResponse, operation: () => Promise<unknown>) {
+  try {
+    return sendJson(response, 200, await operation())
+  }
+  catch (error) {
+    if (error instanceof DependencyServiceError)
+      return sendJson(response, error.status, { error: error.code, message: error.message, ...(error.details === undefined ? {} : { details: error.details }) })
+    return sendJson(response, 500, { error: 'dependency-service-failed', message: error instanceof Error ? error.message : String(error) })
+  }
 }
 function revisionOf(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex')

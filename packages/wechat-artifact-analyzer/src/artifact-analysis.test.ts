@@ -55,6 +55,12 @@ describe('analyzeWechatArtifacts', () => {
     expect(report.appJson.subpackages).toEqual(['pages-decoration-ecommerce'])
   })
 
+  it('can skip optional official tool discovery for fast local previews', async () => {
+    const report = await analyzeWechatArtifacts({ artifactDir: createArtifactFixture(), inspectOfficialTools: false })
+
+    expect(report.officialTools).toEqual([])
+  })
+
   it('uses estimated measurement when the project private key is missing', async () => {
     const artifactDir = createArtifactFixture()
 

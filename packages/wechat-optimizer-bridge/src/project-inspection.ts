@@ -1,7 +1,8 @@
-import type { AnalysisProject, ProjectAdapter, ResolvedProjectAdapter } from '@zero/wechat-optimizer-core'
+import type { AnalysisPlan, AnalysisProject, ProjectAdapter, ResolvedProjectAdapter } from '@zero/wechat-optimizer-core'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { analyzeWechatArtifacts } from '@zero/wechat-artifact-analyzer'
 import { loadInspectorConfig, readProjectManifest, resolveProjectAdapter } from '@zero/wechat-optimizer-core'
 
 const CONFIG_FILENAMES = ['inspector.config.ts', 'inspector.config.mts', 'inspector.config.mjs', 'inspector.config.js'] as const
@@ -15,6 +16,17 @@ export interface ProjectInspection {
   detectionDiagnostics: readonly unknown[]
   plan?: ReturnType<NonNullable<ResolvedProjectAdapter['adapter']>['createPlan']>
   config: ReturnType<typeof loadInspectorConfig>
+}
+
+export interface ArtifactPreview {
+  directory: string
+  measurement: 'estimated'
+  generatedAt: string
+  size: number
+  mainPackageSize: number
+  fileCount: number
+  packages: number
+  subpackages: Array<{ root: string, size: number, fileCount: number }>
 }
 
 export function scanInspectorConfigs(root: string): string[] {
@@ -38,6 +50,31 @@ export function inspectProject(options: { root: string, explicitAdapter?: Projec
     detectionDiagnostics: resolved.diagnostics,
     plan: resolved.adapter?.createPlan(project),
     config: loadInspectorConfig({ root }),
+  }
+}
+
+export async function inspectArtifactPreview(options: { root: string, plan?: AnalysisPlan }): Promise<ArtifactPreview | undefined> {
+  const optimizedStage = options.plan?.stages.find(stage => stage.id === 'optimized')
+  if (!optimizedStage)
+    return undefined
+  const artifactDirectory = path.resolve(options.root, optimizedStage.outputDirectory)
+  if (!fs.existsSync(path.join(artifactDirectory, 'app.json')))
+    return undefined
+  try {
+    const report = await analyzeWechatArtifacts({ artifactDir: artifactDirectory, inspectOfficialTools: false })
+    return {
+      directory: optimizedStage.outputDirectory,
+      measurement: 'estimated',
+      generatedAt: report.generatedAt,
+      size: report.totals.size,
+      mainPackageSize: report.mainPackage?.size ?? 0,
+      fileCount: report.totals.fileCount,
+      packages: report.subpackages.length,
+      subpackages: report.subpackages.map(item => ({ root: item.root, size: item.size, fileCount: item.fileCount })),
+    }
+  }
+  catch {
+    return undefined
   }
 }
 

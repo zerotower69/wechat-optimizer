@@ -218,6 +218,10 @@ export class AnalysisManager extends EventEmitter {
     this.cache = options.cache ?? new AnalysisCache(options.root)
   }
 
+  get fingerprint(): string {
+    return this.options.fingerprint
+  }
+
   start(): AnalysisTaskSnapshot {
     if (this.current && this.snapshot && (this.snapshot.status === 'queued' || this.snapshot.status === 'running'))
       return this.snapshot

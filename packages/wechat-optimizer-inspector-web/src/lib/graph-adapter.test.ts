@@ -4,6 +4,7 @@ import type { StrategyDecisionInput } from './node-decisions'
 import { describe, expect, it } from 'vitest'
 import {
   applyMovedVerification,
+  canViewSource,
   classifyFileType,
   classifySource,
   createSemanticGraph,
@@ -12,6 +13,17 @@ import {
   nodeRadius,
   primaryStatusTag,
 } from './graph-adapter'
+
+describe('canViewSource', () => {
+  it('only exposes source actions for source-backed nodes', () => {
+    expect(canViewSource({ source: 'source' })).toBe(true)
+    expect(canViewSource({ source: 'npm' })).toBe(true)
+    expect(canViewSource({ source: 'virtual' })).toBe(false)
+    expect(canViewSource({ source: 'asset' })).toBe(false)
+    expect(canViewSource({ source: 'chunk' })).toBe(false)
+    expect(canViewSource({ source: 'unresolved' })).toBe(false)
+  })
+})
 
 function makeNode(overrides: Partial<GraphStageNode> & { id: string }): GraphStageNode {
   return { ...overrides }

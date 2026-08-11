@@ -55,6 +55,10 @@ export function getAnalysisRoute(status: AnalysisStatus, target: string): '/insp
   return '/inspect'
 }
 
+export function hasUnlockedAnalysis(status: AnalysisStatus): boolean {
+  return status === 'fresh'
+}
+
 export function createAnalysisStore(client?: BridgeClient) {
   const saved = readSavedState()
   const state = reactive<AnalysisState>({

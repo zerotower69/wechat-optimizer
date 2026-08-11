@@ -71,7 +71,7 @@ export function toVisPhysicsOptions(options: PhysicsOptions): Record<string, unk
     solver: options.solver,
     maxVelocity: options.maxVelocity,
     timestep: options.timestep,
-    stabilization: { ...options.stabilization },
+    stabilization: { ...options.stabilization, fit: false },
     forceAtlas2Based: {
       gravitationalConstant: options.gravitationalConstant,
       centralGravity: options.centralGravity,

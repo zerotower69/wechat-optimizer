@@ -7,8 +7,7 @@ import type { GraphStageReport } from '../lib/graph-model'
 import type { GraphPreferences } from '../lib/graph-preferences'
 import type { StrategyDecisionInput } from '../lib/node-decisions'
 import { loadAnalysisBundle } from '@zero/wechat-optimizer-inspector/client'
-import { computed, defineComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import BuildSettingsPanel from '../components/BuildSettingsPanel'
+import { computed, defineComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import DiagnosticsList from '../components/DiagnosticsList'
 import GraphSelectionPanel from '../components/GraphSelectionPanel'
 import GraphSettingsModal from '../components/GraphSettingsModal'
@@ -48,23 +47,26 @@ export default defineComponent({
     const networkFactory = createVisNetworkFactory()
 
     const stage = ref<AnalysisStage>('after')
-    const bundle = ref<AnalysisStageBundle>()
-    const semanticGraph = ref<SemanticGraph>()
+    const bundle = shallowRef<AnalysisStageBundle>()
+    const semanticGraph = shallowRef<SemanticGraph>()
     const loading = ref(false)
     const error = ref<string>()
 
     const explorerQuery = ref('')
+    const debouncedExplorerQuery = ref('')
     const selectedGroup = ref('')
     const prefs = ref<GraphPreferences>(defaultGraphPreferences())
     const projectKey = ref('default')
     const settingsOpen = ref(false)
     const hover = ref<HoverPayload>()
+    const pinnedTooltip = ref<HoverPayload>()
     const notice = ref<string>()
     const systemReducedMotion = ref(false)
     const physicsGraphRef = ref<InstanceType<typeof PhysicsGraph>>()
     const graphCardRef = ref<HTMLElement>()
     let refreshSequence = 0
     let noticeTimer: ReturnType<typeof setTimeout> | undefined
+    let explorerQueryTimer: ReturnType<typeof setTimeout> | undefined
 
     const refresh = async () => {
       if (bridge.state.phase !== 'ready')
@@ -138,7 +140,7 @@ export default defineComponent({
         graph,
         index: relationIndex.value,
         selectedGroup: selectedGroup.value,
-        query: explorerQuery.value,
+        query: debouncedExplorerQuery.value,
         focusedNodeId: focus.state.value.focusedNodeId,
         pinnedNodeId: focus.state.value.pinnedNodeId,
         locatedNodeId: focus.state.value.locatedNodeId,
@@ -149,7 +151,8 @@ export default defineComponent({
       (semanticGraph.value?.nodes ?? []).filter(node => visibility.value.visibleNodeIds.has(node.id)))
     const visibleEdgeList = computed(() => visibleEdges(semanticGraph.value?.edges ?? [], visibility.value.visibleNodeIds))
     const pinnedNode = computed(() => semanticGraph.value?.nodeIndex.get(focus.state.value.pinnedNodeId))
-    const hoveredNode = computed(() => semanticGraph.value?.nodeIndex.get(hover.value?.nodeId ?? ''))
+    const activeTooltip = computed(() => hover.value ?? pinnedTooltip.value)
+    const tooltipNode = computed(() => semanticGraph.value?.nodeIndex.get(activeTooltip.value?.nodeId ?? ''))
     const pinnedDecisions = computed(() => selectNodeDecisions(
       pinnedNode.value,
       (bundle.value?.decisions ?? []) as unknown as StrategyDecisionInput[],
@@ -183,6 +186,17 @@ export default defineComponent({
       else
         focus.dispatch({ type: 'clear-hover' })
     }
+    const onTooltip = (payload: HoverPayload | undefined) => {
+      pinnedTooltip.value = payload
+    }
+    const onDocumentPointerDown = (event: PointerEvent) => {
+      if (!pinnedTooltip.value)
+        return
+      const target = event.target
+      if (target instanceof Element && target.closest('.graph-tooltip'))
+        return
+      pinnedTooltip.value = undefined
+    }
     const onLocate = (nodeId: string) => {
       const graph = semanticGraph.value
       if (!graph || !graph.nodeIndex.has(nodeId)) {
@@ -190,7 +204,6 @@ export default defineComponent({
         return
       }
       focus.dispatch({ type: 'locate', nodeId })
-      graphApi()?.focusNode(nodeId)
     }
     const onFocusNode = (nodeId: string) => {
       focus.dispatch({ type: 'focus', nodeId })
@@ -199,6 +212,17 @@ export default defineComponent({
       prefs.value = next
       saveStoredPreferences(window.localStorage, projectKey.value, next)
       settingsOpen.value = false
+    }
+    const onFlowControl = (control: { speed: 1 | 2 | 3 | 4 | 5, count: 1 | 2 | 3 | 4 | 5 }) => {
+      prefs.value = {
+        ...prefs.value,
+        animation: {
+          ...prefs.value.animation,
+          edgeFlowSpeed: control.speed,
+          edgeFlowCount: control.count,
+        },
+      }
+      saveStoredPreferences(window.localStorage, projectKey.value, prefs.value)
     }
     const onExportPng = async () => {
       const canvas = graphApi()?.getCanvas()
@@ -245,6 +269,7 @@ export default defineComponent({
     onMounted(() => {
       void refresh()
       void loadProjectKey()
+      document.addEventListener('pointerdown', onDocumentPointerDown)
       if (typeof window.matchMedia === 'function') {
         motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
         systemReducedMotion.value = motionQuery.matches
@@ -252,9 +277,20 @@ export default defineComponent({
       }
     })
     onBeforeUnmount(() => {
+      document.removeEventListener('pointerdown', onDocumentPointerDown)
       motionQuery?.removeEventListener('change', onMotionChange)
       if (noticeTimer)
         clearTimeout(noticeTimer)
+      if (explorerQueryTimer)
+        clearTimeout(explorerQueryTimer)
+    })
+    watch(explorerQuery, (query) => {
+      if (explorerQueryTimer)
+        clearTimeout(explorerQueryTimer)
+      explorerQueryTimer = setTimeout(() => {
+        debouncedExplorerQuery.value = query
+        explorerQueryTimer = undefined
+      }, 350)
     })
     watch(() => bridge.state.lastLiveAt, () => {
       void refresh()
@@ -277,7 +313,7 @@ export default defineComponent({
       const graphReady = Boolean(semanticGraph.value)
       return (
         <div class="analysis-view">
-          <div class="analysis-toolbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="analysis-toolbar">
             <div class="stage-tabs">
               {(['before', 'plan', 'after'] as AnalysisStage[]).map(item => (
                 <button
@@ -300,13 +336,15 @@ export default defineComponent({
               可见节点
             </span>
             <span style="flex:1" />
-            <button class="btn secondary" style="margin:4px 0" onClick={() => { settingsOpen.value = true }}>页面配置</button>
-            <button class="btn secondary" style="margin:4px 0" disabled={!graphReady} onClick={() => onExportSvg()}>导出 SVG</button>
-            <button class="btn secondary" style="margin:4px 0" disabled={!graphReady} onClick={() => void onExportPng()}>截图 PNG</button>
-            <button class="btn secondary" style="margin:4px 0" onClick={() => void toggleFullscreen()}>全屏</button>
-            <button class="btn secondary" style="margin:4px 0" disabled={loading.value} onClick={() => void refresh()}>
-              {loading.value ? '刷新中…' : '刷新'}
-            </button>
+            <div class="capsule-button-group analysis-toolbar-actions" role="group" aria-label="Graph 操作">
+              <button onClick={() => { settingsOpen.value = true }}>页面配置</button>
+              <button disabled={!graphReady} onClick={() => onExportSvg()}>导出 SVG</button>
+              <button disabled={!graphReady} onClick={() => void onExportPng()}>截图 PNG</button>
+              <button onClick={() => void toggleFullscreen()}>全屏</button>
+              <button disabled={loading.value} onClick={() => void refresh()}>
+                {loading.value ? '刷新中…' : '刷新'}
+              </button>
+            </div>
           </div>
 
           {graphReady
@@ -335,12 +373,20 @@ export default defineComponent({
                         labelVisibility={prefs.value.labelVisibility}
                         edgeFlowEnabled={animation.value.edgeFlowEnabled}
                         edgeFlowMode={animation.value.edgeFlowMode}
+                        edgeFlowSpeed={prefs.value.animation.edgeFlowSpeed}
+                        edgeFlowCount={prefs.value.animation.edgeFlowCount}
                         reduceMotion={animation.value.reduceMotion}
                         factory={networkFactory}
                         onPin={onPin}
                         onHover={onHover}
+                        onTooltip={onTooltip}
+                        onFlowControl={onFlowControl}
                       />
-                      <GraphTooltip node={hoveredNode.value} x={hover.value?.x ?? 0} y={hover.value?.y ?? 0} />
+                      <GraphTooltip
+                        node={tooltipNode.value}
+                        x={activeTooltip.value?.x ?? 0}
+                        y={activeTooltip.value?.y ?? 0}
+                      />
                     </div>
                     {visibility.value.truncated && (
                       <p class="graph-truncation-note">
@@ -353,6 +399,7 @@ export default defineComponent({
                   <GraphSelectionPanel
                     node={pinnedNode.value}
                     relations={relations.value}
+                    allEdges={semanticGraph.value?.edges ?? []}
                     nodeIndex={semanticGraph.value?.nodeIndex ?? new Map()}
                     stage={stage.value}
                     decisions={pinnedDecisions.value}
@@ -367,7 +414,6 @@ export default defineComponent({
             : <div class="placeholder graph-placeholder">当前阶段没有标准化 Graph 数据</div>}
 
           <div class="analysis-details">
-            <BuildSettingsPanel />
             <div class="section">
               <h2>
                 诊断（

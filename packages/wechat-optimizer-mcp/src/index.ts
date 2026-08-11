@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createDiagnostics, loadInspectorConfig, loadProjectReports, readProjectManifest, resolveSourceLocation } from '@zero/wechat-optimizer-core'
 
+export { createOptimizerMcpHttpHandler } from './http'
+export type { OptimizerMcpHttpHandler } from './http'
 export { registerOptimizerPrompts } from './prompts'
 export { registerOptimizerResources } from './resources'
 export { createOptimizerMcpServer } from './server'

@@ -3,6 +3,7 @@ export type WechatPackageScope = 'main' | 'subpackage'
 export interface WechatArtifactAnalysisOptions {
   artifactDir: string
   output?: string
+  inspectOfficialTools?: boolean
 }
 
 export interface WechatArtifactFile {

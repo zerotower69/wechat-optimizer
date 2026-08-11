@@ -25,14 +25,15 @@ async function connect(root: string) {
   }
 }
 
-it('exposes seven resources and shared project revision metadata', async () => {
+it('exposes current optimization context and shared project revision metadata', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-mcp-resources-'))
   roots.push(root)
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0' }))
   const { client, close } = await connect(root)
   try {
     const resources = await client.listResources()
-    expect(resources.resources).toHaveLength(7)
+    expect(resources.resources).toHaveLength(8)
+    expect(resources.resources.map(resource => resource.name)).toContain('current-optimization-context')
     expect(new Set(resources.resources.map(resource => resource.uri.replace(/\/[^/]+$/, ''))).size).toBeGreaterThan(0)
   }
   finally {

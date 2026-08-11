@@ -2,6 +2,8 @@
 export interface GraphAnimationPreferences {
   edgeFlowEnabled: boolean
   edgeFlowMode: 'focus' | 'all'
+  edgeFlowSpeed: 1 | 2 | 3 | 4 | 5
+  edgeFlowCount: 1 | 2 | 3 | 4 | 5
   reduceMotion: boolean
 }
 
@@ -39,6 +41,7 @@ export const HIGH_LOAD_NODE_THRESHOLD = 200
 const LABEL_VISIBILITIES = ['selected-hover', 'always', 'never'] as const
 const PHYSICS_PRESETS = ['vue-devtools', 'soft', 'compact'] as const
 const EDGE_FLOW_MODES = ['focus', 'all'] as const
+const EDGE_FLOW_LEVELS = [1, 2, 3, 4, 5] as const
 const PALETTE_KEYS = ['source', 'npm', 'chunk', 'virtual', 'asset', 'unresolved', 'pinned', 'locatedCore', 'locatedGlow'] as const
 
 export function defaultGraphPreferences(): GraphPreferences {
@@ -47,7 +50,7 @@ export function defaultGraphPreferences(): GraphPreferences {
     maxVisibleNodes: 160,
     labelVisibility: 'selected-hover',
     physicsPreset: 'vue-devtools',
-    animation: { edgeFlowEnabled: true, edgeFlowMode: 'focus', reduceMotion: false },
+    animation: { edgeFlowEnabled: true, edgeFlowMode: 'focus', edgeFlowSpeed: 1, edgeFlowCount: 1, reduceMotion: false },
     palette: {
       source: '#5AA7FF',
       npm: '#E57373',
@@ -132,6 +135,10 @@ function parseAnimation(raw: unknown, defaults: GraphAnimationPreferences): Grap
     animation.edgeFlowEnabled = record.edgeFlowEnabled
   if (typeof record.edgeFlowMode === 'string' && (EDGE_FLOW_MODES as readonly string[]).includes(record.edgeFlowMode))
     animation.edgeFlowMode = record.edgeFlowMode as GraphAnimationPreferences['edgeFlowMode']
+  if (typeof record.edgeFlowSpeed === 'number' && (EDGE_FLOW_LEVELS as readonly number[]).includes(record.edgeFlowSpeed))
+    animation.edgeFlowSpeed = record.edgeFlowSpeed as GraphAnimationPreferences['edgeFlowSpeed']
+  if (typeof record.edgeFlowCount === 'number' && (EDGE_FLOW_LEVELS as readonly number[]).includes(record.edgeFlowCount))
+    animation.edgeFlowCount = record.edgeFlowCount as GraphAnimationPreferences['edgeFlowCount']
   if (typeof record.reduceMotion === 'boolean')
     animation.reduceMotion = record.reduceMotion
   return animation

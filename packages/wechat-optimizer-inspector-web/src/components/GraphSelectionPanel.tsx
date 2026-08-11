@@ -2,12 +2,35 @@
 import type { PropType } from 'vue'
 import type { SemanticGraphEdge, SemanticGraphNode } from '../lib/graph-adapter'
 import type { NodeDecisionSummary } from '../lib/node-decisions'
-import { defineComponent } from 'vue'
+import { ChevronDown, LocateFixed } from '@lucide/vue'
+import { defineComponent, ref } from 'vue'
 import { shortPath } from '../lib/format'
+import { canViewSource } from '../lib/graph-adapter'
 
 export interface PanelRelations {
   inbound: SemanticGraphEdge[]
   outbound: SemanticGraphEdge[]
+}
+
+export interface CrossPackageRelation {
+  edge: SemanticGraphEdge
+  sourcePackage: string
+  targetPackage: string
+}
+
+export function selectCrossPackageRelations(
+  edges: readonly SemanticGraphEdge[],
+  nodeIndex: ReadonlyMap<string, SemanticGraphNode>,
+  selectedPackage: string,
+): CrossPackageRelation[] {
+  const packageOf = (nodeId: string) => nodeIndex.get(nodeId)?.subpackage ?? 'main'
+  return edges.flatMap((edge) => {
+    const sourcePackage = packageOf(edge.source)
+    const targetPackage = packageOf(edge.target)
+    if (sourcePackage === targetPackage || (sourcePackage !== selectedPackage && targetPackage !== selectedPackage))
+      return []
+    return [{ edge, sourcePackage, targetPackage }]
+  })
 }
 
 export default defineComponent({
@@ -15,6 +38,7 @@ export default defineComponent({
   props: {
     node: { type: Object as PropType<SemanticGraphNode | undefined>, default: undefined },
     relations: { type: Object as PropType<PanelRelations>, required: true },
+    allEdges: { type: Array as PropType<SemanticGraphEdge[]>, required: true },
     nodeIndex: { type: Object as PropType<Map<string, SemanticGraphNode>>, required: true },
     stage: { type: String, required: true },
     decisions: { type: Array as PropType<NodeDecisionSummary[]>, required: true },
@@ -27,6 +51,7 @@ export default defineComponent({
     focus: (nodeId: string) => typeof nodeId === 'string',
   },
   setup(props, { emit }) {
+    const crossPackageOpen = ref(true)
     const labelOf = (nodeId: string) => props.nodeIndex.get(nodeId)?.label ?? nodeId
     return () => {
       const node = props.node
@@ -34,6 +59,8 @@ export default defineComponent({
         return <aside class="selection-panel"><div class="selection-empty">选择图中节点查看详情</div></aside>
       const inbound = props.relations.inbound
       const outbound = props.relations.outbound
+      const selectedPackage = node.subpackage ?? 'main'
+      const crossPackageRelations = selectCrossPackageRelations(props.allEdges, props.nodeIndex, selectedPackage)
       const groups = [
         { kind: 'inbound', label: '被引用关系', emptyLabel: '当前节点没有被其他模块引用', links: inbound },
         { kind: 'outbound', label: '引用关系', emptyLabel: '当前节点没有引用其他模块', links: outbound },
@@ -44,7 +71,7 @@ export default defineComponent({
             <strong>固定选择</strong>
             <small>{node.subpackage ?? node.chunk ?? '主包'}</small>
           </div>
-          <h2 title={node.path}>{shortPath(node.label, 48)}</h2>
+          <h2 title={node.path}>{node.label}</h2>
           <div class="tag-row">
             {node.sourceTags.map(tag => <span key={tag} class={`tag source ${node.source}`}>{tag}</span>)}
             {node.statusTags.map(tag => <span key={tag} class={`tag status ${tag.toLowerCase()}`}>{tag}</span>)}
@@ -86,9 +113,9 @@ export default defineComponent({
             ))}
             {props.decisions.length === 0 && <span>当前节点没有策略决策</span>}
           </section>
-          <div class="panel-actions">
-            <button class="btn source-action" onClick={() => emit('source', node.id)}>查看源码</button>
-            <button class="btn secondary" onClick={() => emit('focus', node.id)}>聚焦此节点</button>
+          <div class="capsule-button-group selection-panel-actions" role="group" aria-label="节点操作">
+            {canViewSource(node) && <button class="source-action" onClick={() => emit('source', node.id)}>查看源码</button>}
+            <button onClick={() => emit('focus', node.id)}>聚焦此节点</button>
           </div>
           {props.focusedNodeId !== '' && (
             <p class="focus-hint">
@@ -97,23 +124,35 @@ export default defineComponent({
               的邻域
             </p>
           )}
-          <section class="placement-timeline">
-            <h3>Placement timeline</h3>
-            <div>
-              <i class="before" />
-              <b>before</b>
-              <p>记录构建前的原始依赖归属。</p>
-            </div>
-            <div>
-              <i class="plan" />
-              <b>plan</b>
-              <p>按策略计算目标包和冲突结果。</p>
-            </div>
-            <div>
-              <i class="after" />
-              <b>after</b>
-              <p>使用最终产物验证依赖位置。</p>
-            </div>
+          <section class="cross-package-summary">
+            <h3>
+              <button
+                class="cross-package-toggle"
+                type="button"
+                aria-expanded={crossPackageOpen.value}
+                onClick={() => { crossPackageOpen.value = !crossPackageOpen.value }}
+              >
+                <span>跨包关系</span>
+                <ChevronDown size={13} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+              <small>{crossPackageRelations.length}</small>
+            </h3>
+            {crossPackageOpen.value && crossPackageRelations.map(({ edge, sourcePackage, targetPackage }) => {
+              const targetNodeId = sourcePackage === selectedPackage ? edge.target : edge.source
+              return (
+                <button class="cross-package-row" key={edge.id} onClick={() => emit('locate', targetNodeId)}>
+                  <span class="cross-package-route">
+                    <b>{sourcePackage === 'main' ? '主包' : sourcePackage}</b>
+                    <i>→</i>
+                    <b>{targetPackage === 'main' ? '主包' : targetPackage}</b>
+                  </span>
+                  <code title={labelOf(edge.source)}>{labelOf(edge.source)}</code>
+                  <i class="cross-package-arrow">→</i>
+                  <code title={labelOf(edge.target)}>{labelOf(edge.target)}</code>
+                </button>
+              )
+            })}
+            {crossPackageOpen.value && crossPackageRelations.length === 0 && <span class="cross-package-empty">当前归属没有跨包关系</span>}
           </section>
           <section class="relation-summary">
             {groups.map(group => (
@@ -128,14 +167,16 @@ export default defineComponent({
                     <div class="relation-row" key={edge.id}>
                       <code title={`${edge.source} → ${edge.target}`}>
                         {group.kind === 'inbound' ? '← ' : '→ '}
-                        {shortPath(labelOf(otherId), 32)}
+                        {labelOf(otherId)}
                       </code>
                       <button
                         class="locate-btn"
                         disabled={otherId === props.locatedNodeId}
+                        title={otherId === props.locatedNodeId ? '已定位' : `定位到 ${labelOf(otherId)}`}
+                        aria-label={otherId === props.locatedNodeId ? '已定位' : `定位到 ${labelOf(otherId)}`}
                         onClick={() => emit('locate', otherId)}
                       >
-                        定位
+                        <LocateFixed size={13} strokeWidth={1.8} aria-hidden="true" />
                       </button>
                     </div>
                   )

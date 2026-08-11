@@ -121,7 +121,7 @@ export async function analyzeWechatArtifacts(options: WechatArtifactAnalysisOpti
       fileCount: files.length,
       size: files.reduce((total, file) => total + file.size, 0),
     },
-    officialTools: await inspectOfficialTools(),
+    officialTools: options.inspectOfficialTools === false ? [] : await inspectOfficialTools(),
   }
 
   if (options.output) {

@@ -212,6 +212,42 @@ export default defineComponent({
                     <option value="all">全部可见连线</option>
                   </select>
                 </label>
+                <label>
+                  <span>流光速度</span>
+                  <select
+                    value={draft.animation.edgeFlowSpeed}
+                    onChange={(event: Event) => {
+                      const value = Number((event.target as HTMLSelectElement).value) as GraphPreferences['animation']['edgeFlowSpeed']
+                      updateDraft((next) => {
+                        next.animation.edgeFlowSpeed = value
+                      })
+                    }}
+                  >
+                    <option value={1}>慢</option>
+                    <option value={2}>较慢</option>
+                    <option value={3}>中</option>
+                    <option value={4}>较快</option>
+                    <option value={5}>快</option>
+                  </select>
+                </label>
+                <label>
+                  <span>同时流光数量</span>
+                  <select
+                    value={draft.animation.edgeFlowCount}
+                    onChange={(event: Event) => {
+                      const value = Number((event.target as HTMLSelectElement).value) as GraphPreferences['animation']['edgeFlowCount']
+                      updateDraft((next) => {
+                        next.animation.edgeFlowCount = value
+                      })
+                    }}
+                  >
+                    <option value={1}>少</option>
+                    <option value={2}>较少</option>
+                    <option value={3}>中</option>
+                    <option value={4}>较多</option>
+                    <option value={5}>多</option>
+                  </select>
+                </label>
                 <label class="check-row">
                   <input
                     type="checkbox"

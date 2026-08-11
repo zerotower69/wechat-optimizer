@@ -1,8 +1,12 @@
 import type { PropType } from 'vue'
 import type { SizeVisualComparison } from '../lib/size-visuals'
+import type { EChartOptionFactory } from './ThemedEChart'
+import { ChartPie } from '@lucide/vue'
 import { computed, defineComponent } from 'vue'
 import { formatBytes } from '../lib/format'
+import { createSizeShareOption } from '../lib/size-chart-options'
 import { createSizeVisuals } from '../lib/size-visuals'
+import ThemedEChart from './ThemedEChart'
 
 export default defineComponent({
   name: 'SizeShareDonut',
@@ -11,49 +15,28 @@ export default defineComponent({
   },
   setup(props) {
     const visuals = computed(() => props.comparison ? createSizeVisuals(props.comparison) : undefined)
-    const donutBackground = computed(() => {
-      const shares = visuals.value?.shares ?? []
-      let cursor = 0
-      const stops = shares.map((share) => {
-        const start = cursor
-        cursor += share.percent
-        return `${share.color} ${start}% ${cursor}%`
-      })
-      return stops.length > 0 ? `conic-gradient(${stops.join(',')})` : 'var(--bg-panel-alt)'
+    const optionFactory = computed<EChartOptionFactory | undefined>(() => {
+      const comparison = props.comparison
+      return comparison ? theme => createSizeShareOption(comparison, theme) : undefined
     })
     return () => {
       const model = visuals.value
-      if (!model || model.shares.length === 0)
+      const createOption = optionFactory.value
+      if (!model || model.shares.length === 0 || !createOption)
         return <div class="chart-empty">暂无优化后体积分布</div>
       return (
         <section class="visual-card share-card">
           <header class="visual-card-head">
-            <div>
-              <strong>优化后体积占比</strong>
-              <span>最终构建产物的包体积分布。</span>
+            <div class="chart-heading">
+              <span class="chart-heading-icon"><ChartPie size={15} aria-hidden="true" /></span>
+              <div class="chart-heading-copy">
+                <strong>优化后体积占比</strong>
+                <span>最终构建产物的包体积分布。</span>
+              </div>
             </div>
             <b>{formatBytes(props.comparison?.optimizedTotalSize)}</b>
           </header>
-          <div class="share-content">
-            <div class="donut" style={{ background: donutBackground.value }}>
-              <div>
-                <b>{model.savedPercent >= 0 ? `-${model.savedPercent.toFixed(1)}%` : `+${Math.abs(model.savedPercent).toFixed(1)}%`}</b>
-                <span>总体积变化</span>
-              </div>
-            </div>
-            <div class="share-legend">
-              {model.shares.map(share => (
-                <div key={share.key}>
-                  <i style={{ background: share.color }} />
-                  <span title={share.label}>{share.label}</span>
-                  <code>
-                    {share.percent}
-                    %
-                  </code>
-                </div>
-              ))}
-            </div>
-          </div>
+          <ThemedEChart optionFactory={createOption} filename="wechat-package-size-share.png" ariaLabel="微信优化后包体积环形图" />
         </section>
       )
     }

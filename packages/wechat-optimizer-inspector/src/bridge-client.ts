@@ -1,3 +1,7 @@
+import type { McpHeartbeatState } from '@zero/wechat-optimizer-core'
+
+export type { McpHeartbeatState } from '@zero/wechat-optimizer-core'
+
 export type BridgeConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed'
 
 export interface BridgeConnectionError {
@@ -12,6 +16,78 @@ export interface BridgeCapabilities {
   report: boolean
   sourceRead: boolean
   sourceOpen: boolean
+  dependencies?: boolean
+  packageInstall?: boolean
+}
+
+export type DependencySection = 'dependencies' | 'devDependencies' | 'optionalDependencies' | 'peerDependencies'
+
+export interface DependencyRegistryInfo {
+  url: string
+  source: 'default' | 'project-npmrc' | 'override'
+  configFile?: '.npmrc'
+  scope?: string
+}
+
+export interface TerminalRegistryInfo {
+  url: string
+  source: 'environment' | 'project-npmrc' | 'user-npmrc' | 'default'
+  configFile?: '.npmrc' | '~/.npmrc'
+}
+
+export interface ProjectDependency {
+  name: string
+  current: string
+  section: DependencySection
+  registry: DependencyRegistryInfo
+}
+
+export interface ProjectDependenciesResponse {
+  project: { name?: string, version?: string }
+  packageJson: string
+  packageManager: 'pnpm' | 'npm' | 'yarn' | 'bun'
+  revision: string
+  installEnabled: boolean
+  npmrc?: '.npmrc'
+  environment: {
+    nodeVersion: string
+    registry: TerminalRegistryInfo
+  }
+  dependencies: ProjectDependency[]
+}
+
+export interface PackageVersionsResponse {
+  name: string
+  latest?: string
+  tags: Record<string, string>
+  versions: string[]
+  modifiedAt?: string
+  registry: DependencyRegistryInfo
+}
+
+export interface PeerCompatibilityItem {
+  name: string
+  required: string
+  optional: boolean
+  installedVersion?: string
+  declaredRange?: string
+  status: 'compatible' | 'incompatible' | 'missing' | 'unknown'
+  reason: string
+}
+
+export interface DependencyCompatibilityResponse {
+  name: string
+  version: string
+  compatible: boolean
+  blocking: boolean
+  peers: PeerCompatibilityItem[]
+}
+
+export interface InstallDependencyRequest {
+  name: string
+  version: string
+  section: DependencySection
+  confirmation: string
 }
 
 export interface BridgeAuthorizationStatus {
@@ -23,6 +99,7 @@ export interface BridgeHealth {
   service: string
   protocolVersion: string
   authorization: BridgeAuthorizationStatus
+  mcp: McpHeartbeatState
   capabilities: BridgeCapabilities
 }
 
@@ -45,6 +122,7 @@ export interface BridgeClientOptions {
   webSocketFactory?: (url: string) => BridgeWebSocketLike
   onEvent?: (event: BridgeEvent) => void
   onStateChange?: (state: BridgeConnectionState) => void
+  onUnauthorized?: () => void
 }
 
 const DEFAULT_RECONNECT_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000] as const
@@ -61,6 +139,7 @@ export class BridgeClient {
   private readonly webSocketFactory: (url: string) => BridgeWebSocketLike
   private readonly onEvent?: (event: BridgeEvent) => void
   private readonly onStateChange?: (state: BridgeConnectionState) => void
+  private readonly onUnauthorized?: () => void
   private socket?: BridgeWebSocketLike
   private reconnectAttempt = 0
   private reconnectTimer?: ReturnType<typeof setTimeout>
@@ -75,6 +154,7 @@ export class BridgeClient {
     this.webSocketFactory = options.webSocketFactory ?? ((url: string) => new WebSocket(url) as unknown as BridgeWebSocketLike)
     this.onEvent = options.onEvent
     this.onStateChange = options.onStateChange
+    this.onUnauthorized = options.onUnauthorized
   }
 
   setToken(token: string | undefined) {
@@ -140,6 +220,20 @@ export class BridgeClient {
   }
 
   async inspect() { return this.get('/api/project/inspect', false) as Promise<Record<string, unknown>> }
+
+  async dependencies() { return this.get('/api/project/dependencies', true) as Promise<ProjectDependenciesResponse> }
+
+  async dependencyVersions(name: string) {
+    return this.get(`/api/project/dependencies/versions/${encodeURIComponent(name)}`, true) as Promise<PackageVersionsResponse>
+  }
+
+  async dependencyCompatibility(name: string, version: string) {
+    return this.get(`/api/project/dependencies/compatibility/${encodeURIComponent(name)}/${encodeURIComponent(version)}`, true) as Promise<DependencyCompatibilityResponse>
+  }
+
+  async installDependency(request: InstallDependencyRequest) {
+    return this.post('/api/project/dependencies/install', request, true) as Promise<Record<string, unknown>>
+  }
 
   async adapters() { return this.get('/api/adapters', false) as Promise<unknown[]> }
 
@@ -228,14 +322,18 @@ export class BridgeClient {
         catch {
           return
         }
-        if (message.type === 'ready')
+        if (message.type === 'ready') {
           resolve(message)
-        else if (message.type === 'error')
+        }
+        else if (message.type === 'error') {
+          this.invalidateAuthorization()
           fail({ code: 'unauthorized', message: 'Bridge rejected the hello handshake.' })
+        }
       })
     })
     if (ready.authorized !== true) {
       socket.close()
+      this.invalidateAuthorization()
       throw createBridgeError({ code: 'unauthorized', message: 'Bridge handshake did not authorize the session.' })
     }
     socket.addEventListener('message', (event) => {
@@ -302,7 +400,16 @@ export class BridgeClient {
         },
       })
       if (!response.ok) {
-        throw createBridgeError({ code: response.status === 401 || response.status === 403 ? 'unauthorized' : 'bridge-error', message: `Bridge request failed (${response.status}).`, status: response.status })
+        if (response.status === 401)
+          this.invalidateAuthorization()
+        let message = `Bridge request failed (${response.status}).`
+        try {
+          const body = await response.json() as { message?: unknown }
+          if (typeof body.message === 'string' && body.message.trim())
+            message = body.message
+        }
+        catch {}
+        throw createBridgeError({ code: response.status === 401 || response.status === 403 ? 'unauthorized' : 'bridge-error', message, status: response.status })
       }
       return response
     }
@@ -311,6 +418,11 @@ export class BridgeClient {
         throw error
       throw createBridgeError({ code: 'network', message: error instanceof Error ? error.message : 'Bridge is unreachable.', cause: (error as { cause?: unknown })?.cause })
     }
+  }
+
+  private invalidateAuthorization(): void {
+    this.token = undefined
+    this.onUnauthorized?.()
   }
 }
 

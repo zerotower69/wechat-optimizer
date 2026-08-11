@@ -1,3 +1,4 @@
+import type { OptimizerMcpServerOptions } from '@zero/wechat-optimizer-mcp'
 import type { AnalysisManager } from './analysis-orchestrator'
 import type { AuthorizationOptions } from './auth'
 import type { EditorSpawn } from './editor'
@@ -6,14 +7,16 @@ import type { ProjectWatcher } from './watcher'
 import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
 import path from 'node:path'
+import { createOptimizerMcpHttpHandler } from '@zero/wechat-optimizer-mcp'
 import { AuthorizationManager } from './auth'
 import { createDefaultAnalysisManager } from './default-analysis'
 import { createBridgeHttpHandler } from './http'
+import { startMcpHeartbeatMonitor } from './mcp-heartbeat-monitor'
 import { startProjectWatcher } from './watcher'
 import { resolveDefaultWebDistDir } from './web'
 import { attachBridgeWebSocket } from './websocket'
 
-export interface StartBridgeOptions extends Omit<BridgeHttpOptions, 'auth' | 'events' | 'web'> {
+export interface StartBridgeOptions extends Omit<BridgeHttpOptions, 'auth' | 'events' | 'web' | 'mcpState'> {
   host?: string
   port?: number
   authorization?: Omit<AuthorizationOptions, 'projectRoot'>
@@ -23,7 +26,8 @@ export interface StartBridgeOptions extends Omit<BridgeHttpOptions, 'auth' | 'ev
   /** Set `false` to disable the bundled Vue Inspector UI. */
   web?: { distDir?: string } | false
   analysis?: AnalysisManager
-  mutation?: { allowMutations?: boolean }
+  /** Embedded Streamable HTTP MCP endpoint at `/mcp`; set `false` to disable. */
+  mcp?: OptimizerMcpServerOptions | false
 }
 
 export interface BridgeServer {
@@ -33,6 +37,7 @@ export interface BridgeServer {
   events: EventEmitter
   web?: { distDir: string }
   analysis?: AnalysisManager
+  mcp?: { url: string }
   close: () => Promise<void>
 }
 
@@ -43,7 +48,34 @@ export async function startBridgeServer(options: StartBridgeOptions): Promise<Br
   const webDistDir = options.web === false ? undefined : options.web?.distDir ?? resolveDefaultWebDistDir()
   const web = webDistDir ? { distDir: path.resolve(webDistDir) } : undefined
   const analysis = options.analysis ?? await createDefaultAnalysisManager(options.root)
-  const server = createServer(createBridgeHttpHandler({ ...options, allowedOrigins, auth, events, web, analysis }))
+  const mcpHandler = options.mcp === false
+    ? undefined
+    : createOptimizerMcpHttpHandler(options.root, {
+        source: options.source,
+        spawn: options.spawn,
+        ...(options.mcp ?? {}),
+      })
+  const bridgeHttpHandler = createBridgeHttpHandler({
+    ...options,
+    allowedOrigins,
+    auth,
+    events,
+    web,
+    analysis,
+    mcpState: mcpHandler ? () => ({ status: 'available', lastSeenAt: Date.now() }) : undefined,
+  })
+  const server = createServer((request, response) => {
+    void (async () => {
+      if (mcpHandler && await mcpHandler.handle(request, response))
+        return
+      await bridgeHttpHandler(request, response)
+    })().catch((error) => {
+      if (!response.headersSent)
+        response.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' })
+      if (!response.writableEnded)
+        response.end(JSON.stringify({ error: error instanceof Error ? error.message : 'bridge-request-failed' }))
+    })
+  })
   const websocket = attachBridgeWebSocket(server, {
     auth,
     root: options.root,
@@ -54,6 +86,12 @@ export async function startBridgeServer(options: StartBridgeOptions): Promise<Br
     spawn: options.spawn,
     analysis,
   })
+  const mcpHeartbeatMonitor = mcpHandler
+    ? undefined
+    : startMcpHeartbeatMonitor({
+        root: options.root,
+        onChange: mcp => websocket.broadcast('mcp.status.changed', { mcp, at: Date.now() }),
+      })
   let watcher: ProjectWatcher | undefined
   if (options.watch !== false) {
     watcher = startProjectWatcher(options.root, (detail) => {
@@ -82,8 +120,10 @@ export async function startBridgeServer(options: StartBridgeOptions): Promise<Br
     events,
     web,
     analysis,
+    mcp: mcpHandler ? { url: `http://${host}:${address.port}/mcp` } : undefined,
     close: async () => {
       watcher?.close()
+      mcpHeartbeatMonitor?.close()
       websocket.close()
       await new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve())))
     },

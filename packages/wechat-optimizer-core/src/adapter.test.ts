@@ -83,6 +83,34 @@ it('returns a conflict diagnostic for tied candidates', () => {
   ]))
 })
 
+it('only exposes diagnostics from the selected built-in adapter', () => {
+  const selected = defineProjectAdapter({
+    ...explicitAdapter,
+    id: 'selected',
+    detect: () => ({
+      confidence: 0.9,
+      reasons: ['strong match'],
+      diagnostics: [{ kind: 'selected-warning', level: 'warning', message: 'selected warning' }],
+    }),
+  })
+  const rejected = defineProjectAdapter({
+    ...customAdapter,
+    id: 'rejected',
+    detect: () => ({
+      confidence: 0.5,
+      reasons: ['weak match'],
+      diagnostics: [{ kind: 'rejected-warning', level: 'warning', message: 'rejected warning' }],
+    }),
+  })
+
+  const result = resolveProjectAdapter({ project, builtInAdapters: [selected, rejected] })
+
+  expect(result.adapter?.id).toBe('selected')
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({ kind: 'selected-warning', message: 'selected warning' }),
+  ])
+})
+
 it('exposes diagnostics for malformed analysis plans', () => {
   const invalidPlan = { ...createPlan('invalid'), stages: [createPlan('invalid').stages[0]] }
 

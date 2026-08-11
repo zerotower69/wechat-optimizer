@@ -15,7 +15,7 @@ export function registerOptimizerPrompts(server: McpServer) {
       content: {
         type: 'text',
         text: [
-          'Diagnose the uni-app subpackage optimization for this project using only the read-only optimizer MCP tools.',
+          'Diagnose the WeChat mini-program subpackage optimization for this project using only the read-only optimizer MCP tools.',
           'Follow this order and cite concrete module ids, package names, and decision ids:',
           '1. inspect_project_manifest',
           '2. inspect_optimizer_config',
@@ -37,6 +37,7 @@ export function registerOptimizerPrompts(server: McpServer) {
     ['repair_optimizer_config', 'Repair optimizer config', 'Propose configuration repairs. Explain each option, risk, conflicts, and verification; ask for confirmation before any mutation.'],
     ['optimize_to_budget', 'Optimize to budget', 'Compare budgets and propose decisions. Distinguish official measurement from static estimates; ask for confirmation before any mutation.'],
     ['review_decision_history', 'Review decision history', 'Review strategy decisions, conflicts, applied status, and validation gaps. Ask for confirmation before any mutation.'],
+    ['update_config_and_optimize_packaging', 'Update config and optimize packaging', 'Use inspect_current_optimization_context and get_packaging_optimization_guidance to propose the smallest configuration update, explain package-placement effects, and define baseline/optimized verification. Ask for confirmation before any mutation or build.'],
   ] as const
   for (const [name, title, instruction] of prompts) {
     server.registerPrompt(name, { title, description: instruction, argsSchema: { focus: z.string().optional() } }, ({ focus }) => ({

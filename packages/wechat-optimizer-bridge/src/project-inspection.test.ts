@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ensureInspectorConfig, inspectProject, scanInspectorConfigs } from './project-inspection'
+import { ensureInspectorConfig, inspectArtifactPreview, inspectProject, scanInspectorConfigs } from './project-inspection'
 
 const fixtureRoot = (name: string) => path.resolve(fileURLToPath(new URL(`../test/fixtures/${name}`, import.meta.url)))
 const temporaryRoots: string[] = []
@@ -26,6 +26,57 @@ describe('project inspection', () => {
     fs.writeFileSync(path.join(root, 'inspector.config.mjs'), 'export default {}')
     expect(scanInspectorConfigs(root)).toEqual(['inspector.config.mjs', 'inspector.config.ts'])
     expect(() => inspectProject({ root })).toThrow(/multiple inspector config files/i)
+  })
+
+  it('summarizes an existing optimized artifact without running a build', async () => {
+    const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? '/tmp', 'inspection-preview-'))
+    temporaryRoots.push(root)
+    const artifactDir = path.join(root, 'dist/build/mp-weixin')
+    fs.mkdirSync(path.join(artifactDir, 'pages-extra'), { recursive: true })
+    fs.writeFileSync(path.join(artifactDir, 'app.json'), JSON.stringify({ pages: ['pages/index'], subPackages: [{ root: 'pages-extra', pages: ['index'] }] }))
+    fs.writeFileSync(path.join(artifactDir, 'app.js'), '12345')
+    fs.writeFileSync(path.join(artifactDir, 'pages-extra/index.js'), '1234567')
+
+    const preview = await inspectArtifactPreview({
+      root,
+      plan: {
+        adapterId: 'test',
+        adapterVersion: '1.0.0',
+        projectRoot: root,
+        stages: [
+          { id: 'baseline', command: { executable: 'node', args: [], shell: false }, outputDirectory: 'dist/baseline' },
+          { id: 'optimized', command: { executable: 'node', args: [], shell: false }, outputDirectory: 'dist/build/mp-weixin' },
+        ],
+      },
+    })
+
+    expect(preview).toMatchObject({
+      directory: 'dist/build/mp-weixin',
+      measurement: 'estimated',
+      fileCount: 3,
+      packages: 1,
+      subpackages: [{ root: 'pages-extra', size: 7, fileCount: 1 }],
+    })
+    expect(preview?.size).toBeGreaterThan(12)
+    expect(preview?.mainPackageSize).toBe(preview!.size - 7)
+  })
+
+  it('keeps the preview empty when no optimized artifact exists', async () => {
+    const root = fs.mkdtempSync(path.join(process.env.TMPDIR ?? '/tmp', 'inspection-preview-missing-'))
+    temporaryRoots.push(root)
+
+    await expect(inspectArtifactPreview({
+      root,
+      plan: {
+        adapterId: 'test',
+        adapterVersion: '1.0.0',
+        projectRoot: root,
+        stages: [
+          { id: 'baseline', command: { executable: 'node', args: [], shell: false }, outputDirectory: 'dist/baseline' },
+          { id: 'optimized', command: { executable: 'node', args: [], shell: false }, outputDirectory: 'dist/build/mp-weixin' },
+        ],
+      },
+    })).resolves.toBeUndefined()
   })
 
   it('creates a config atomically, never overwrites, and returns 409 on a creation race', () => {

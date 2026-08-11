@@ -6,9 +6,12 @@ import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   createDiagnostics,
   createPackageSizeComparison,
+  createVisualizationStage,
   describeProjectPackage,
+  findCrossSubpackageReferences,
   loadInspectorConfig,
   loadOptimizerReports,
+  normalizeStrategyDecision,
   readProjectManifest,
   sanitizeConfigValue,
   summarizeOptimizerReports,
@@ -98,6 +101,38 @@ export function registerOptimizerResources(server: McpServer, projectRoot: strin
       })
     })
     return jsonContents(diagnosticsUri, createDiagnostics(inputs))
+  })
+
+  const currentContextUri = `optimizer://project/${buildId}/current-optimization-context`
+  server.registerResource('current-optimization-context', currentContextUri, {
+    title: 'Current optimization context',
+    description: 'Complete current project evidence for AI analysis: effective config, latest dependency graph, package sizes, cross-package references, decisions, diagnostics, and revision.',
+    mimeType: 'application/json',
+  }, () => {
+    const reports = loadReports()
+    const currentReport = reports.after ?? reports.plan ?? reports.before
+    const graph = currentReport
+      ? createVisualizationStage(currentReport, reports.after ? 'after' : reports.plan ? 'plan' : 'before')
+      : { stage: 'after', nodes: [], links: [], diagnostics: [], summary: { nodes: 0, links: 0, packages: 0, subpackages: 0, duplicatePackages: 0 } }
+    const config = loadInspectorConfig({ root })
+    return jsonContents(currentContextUri, {
+      revision: revision(),
+      manifest: readProjectManifest(root),
+      config: { source: config.source, diagnostics: config.diagnostics, value: sanitizeConfigValue(config.config) },
+      graph,
+      sizeComparison: createPackageSizeComparison(reports) ?? null,
+      crossSubpackageReferences: findCrossSubpackageReferences(reports),
+      decisions: reports.decisions.map(normalizeStrategyDecision).filter(Boolean),
+      guidance: {
+        configTarget: config.source ?? 'inspector.config.ts',
+        workflow: [
+          'Inspect current graph and diagnostics before proposing package placement changes.',
+          'Update the smallest supported Inspector config section and preview the diff.',
+          'Run baseline and optimized builds only after explicit confirmation.',
+          'Verify official package sizes, budgets, cross-package references, and revision after the build.',
+        ],
+      },
+    })
   })
 
   server.registerResource('project-package', new ResourceTemplate(`optimizer://project/${buildId}/package/{packagePath}`, { list: undefined }), {

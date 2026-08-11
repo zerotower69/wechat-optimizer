@@ -193,7 +193,7 @@ function handleMessage(state: ConnectionState, value: unknown, options: BridgeWe
     return sendMessage(state, { type: 'response', requestId: message.requestId, ok: true, payload: options.analysis.start() })
   }
   if (message.type === 'analysis.status')
-    return sendMessage(state, { type: 'response', requestId: message.requestId, ok: true, payload: { task: options.analysis?.status() ?? null, cache: options.analysis?.cache.getStatus() ?? { status: 'unknown' } } })
+    return sendMessage(state, { type: 'response', requestId: message.requestId, ok: true, payload: { task: options.analysis?.status() ?? null, cache: options.analysis?.cache.getStatus(options.analysis.fingerprint) ?? { status: 'unknown' } } })
   if (message.type === 'analysis.cancel')
     return sendMessage(state, { type: 'response', requestId: message.requestId, ok: true, payload: { cancelled: options.analysis?.cancel() ?? false } })
   sendMessage(state, { type: 'error', requestId: message.requestId, error: { code: 'unsupported-message', message: `Unsupported message type: ${String(message.type)}` } })

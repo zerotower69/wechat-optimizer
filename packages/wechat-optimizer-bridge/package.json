@@ -20,7 +20,9 @@
   "dependencies": {
     "@zero/wechat-artifact-analyzer": "workspace:*",
     "@zero/wechat-optimizer-core": "workspace:*",
-    "@zero/wechat-optimizer-inspector-web": "workspace:*"
+    "@zero/wechat-optimizer-inspector-web": "workspace:*",
+    "@zero/wechat-optimizer-mcp": "workspace:*",
+    "semver": "^7.8.5"
   },
-  "devDependencies": { "@types/node": "^22.10.2", "tsdown": "^0.18.1", "typescript": "^5.7.3", "vitest": "^3.2.4" }
+  "devDependencies": { "@types/node": "^22.10.2", "@types/semver": "^7.8.0", "tsdown": "^0.18.1", "typescript": "^5.7.3", "vitest": "^3.2.4" }
 }

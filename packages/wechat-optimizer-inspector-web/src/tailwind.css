@@ -1,0 +1,447 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./**/*.{ts,tsx}";
+
+@theme {
+  --color-app-bg: var(--bg);
+  --color-panel: var(--bg-panel);
+  --color-app-border: var(--border);
+  --color-content: var(--text);
+  --color-muted: var(--text-dim);
+  --color-accent: var(--accent);
+  --color-success: var(--ok);
+  --color-warning: var(--warn);
+  --color-danger: var(--error);
+  --font-mono: var(--mono);
+  --radius-panel: var(--box-radius-panel);
+  --radius-control: var(--box-radius-control);
+  --radius-popover: var(--box-radius-popover);
+  --shadow-panel: var(--box-shadow-panel);
+  --shadow-floating: var(--box-shadow-floating);
+}
+
+@layer components {
+  .ui-panel {
+    @apply rounded-panel border border-app-border bg-panel shadow-panel;
+  }
+
+  .ui-panel-muted {
+    @apply rounded-panel border border-app-border bg-app-bg shadow-panel;
+  }
+
+  .ui-toolbar {
+    @apply rounded-control border border-app-border bg-panel shadow-panel;
+  }
+
+  .ui-popover {
+    @apply rounded-popover border border-app-border bg-panel shadow-floating;
+  }
+
+  .theme-toggle {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-app-border bg-panel text-muted shadow-panel transition-colors hover:border-accent hover:bg-accent/10 hover:text-accent;
+  }
+
+  .visual-card {
+    @apply min-w-0 overflow-hidden rounded-panel border border-app-border bg-panel shadow-panel;
+  }
+
+  .visual-card-head {
+    @apply flex items-center justify-between gap-4 border-b border-app-border px-[15px] py-[13px];
+  }
+
+  .chart-heading {
+    @apply flex min-w-0 items-center gap-2.5;
+  }
+
+  .chart-heading-icon {
+    @apply grid size-8 shrink-0 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-accent;
+  }
+
+  .chart-heading-copy {
+    @apply flex min-w-0 flex-col;
+  }
+
+  .chart-heading-copy strong {
+    @apply text-[13px] text-content;
+  }
+
+  .chart-heading-copy span {
+    @apply text-[10px] text-muted;
+  }
+
+  .chart-key {
+    @apply flex flex-wrap justify-end gap-2 text-[10px] text-muted;
+  }
+
+  .chart-key span {
+    @apply flex items-center gap-1;
+  }
+
+  .chart-key i {
+    @apply size-[7px] rounded-sm;
+  }
+
+  .chart-key .tone-normal { @apply bg-accent; }
+  .chart-key .tone-limit { @apply bg-danger; }
+  .chart-key .tone-reduced { @apply bg-success; }
+  .chart-key .tone-increased { @apply bg-warning; }
+
+  .chart-empty {
+    @apply grid min-h-[260px] place-items-center rounded-panel border border-dashed border-app-border text-muted;
+  }
+
+  .echart-shell {
+    @apply relative min-h-[300px] min-w-0;
+  }
+
+  .impact-chart-card .echart-shell {
+    @apply h-[clamp(320px,42vh,460px)];
+  }
+
+  .share-card .echart-shell {
+    @apply h-80;
+  }
+
+  .echart-canvas {
+    @apply size-full;
+  }
+
+  .chart-loading {
+    @apply pointer-events-none absolute inset-0 grid place-items-center text-[10px] text-muted;
+  }
+
+  .chart-loading-content {
+    @apply inline-flex items-center gap-2 rounded-md border border-app-border bg-app-bg/80 px-3 py-2 backdrop-blur-sm;
+  }
+
+  .chart-loading-content svg {
+    @apply animate-spin;
+  }
+
+  .chart-loading.error {
+    @apply text-danger;
+  }
+
+  .chart-loading.error .chart-loading-content svg {
+    @apply animate-none;
+  }
+
+  .chart-export-actions {
+    @apply absolute top-2.5 left-3 z-[2] inline-flex overflow-hidden rounded-full border border-app-border bg-app-bg/85 backdrop-blur-sm;
+  }
+
+  .chart-export-button {
+    @apply inline-flex cursor-pointer items-center gap-1 border-0 border-r border-app-border bg-transparent px-2 py-1 text-[9px] text-muted transition-colors last:border-r-0 hover:bg-accent/10 hover:text-content disabled:cursor-wait disabled:opacity-45;
+  }
+
+  .mcp-service {
+    @apply inline-flex items-center gap-1.5;
+  }
+
+  .mcp-service-label {
+    @apply inline-flex items-center;
+  }
+
+  .mcp-copy-button {
+    @apply inline-flex cursor-pointer items-center gap-1 rounded-full border border-app-border bg-panel/70 px-2 py-0.5 text-[10px] text-muted transition-colors hover:border-accent hover:text-content;
+  }
+
+  .spin {
+    @apply animate-spin;
+  }
+
+  .dependencies-page {
+    @apply mx-auto max-w-[1380px];
+  }
+
+  .dependencies-hero {
+    @apply mb-4 flex items-start justify-between gap-5;
+  }
+
+  .dependencies-title {
+    @apply flex min-w-0 items-start gap-3;
+  }
+
+  .dependencies-title-icon {
+    @apply mt-1 grid size-10 shrink-0 place-items-center rounded-xl border border-accent/30 bg-accent/10 text-accent;
+  }
+
+  .dependencies-title h1 {
+    @apply my-1 text-2xl font-semibold;
+  }
+
+  .dependencies-title p {
+    @apply m-0 text-xs text-muted;
+  }
+
+  .dependencies-refresh {
+    @apply inline-flex shrink-0 items-center gap-2 rounded-lg border border-app-border bg-panel px-3 py-2 text-[11px] text-muted transition-colors hover:border-accent hover:text-content disabled:cursor-wait disabled:opacity-50;
+  }
+
+  .dependencies-summary {
+    @apply mb-3 grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-app-border bg-app-border md:grid-cols-3 xl:grid-cols-6;
+  }
+
+  .dependencies-summary > div {
+    @apply grid grid-cols-[18px_auto_1fr] items-center gap-2 bg-panel px-3 py-2.5 text-[10px] text-muted;
+  }
+
+  .dependencies-summary svg {
+    @apply text-accent;
+  }
+
+  .dependencies-summary code {
+    @apply overflow-hidden text-right font-mono text-[10px] text-content text-ellipsis whitespace-nowrap;
+  }
+
+  .dependencies-warning,
+  .dependencies-notice {
+    @apply mb-3 flex items-center gap-2 rounded-lg border px-3 py-2.5 text-[11px];
+  }
+
+  .dependencies-warning {
+    @apply border-warning/35 bg-warning/10 text-warning;
+  }
+
+  .dependencies-warning code {
+    @apply rounded bg-app-bg/60 px-1.5 py-0.5 font-mono text-[10px] text-content;
+  }
+
+  .dependencies-notice {
+    @apply border-success/35 bg-success/10 text-success;
+  }
+
+  .dependencies-panel {
+    @apply rounded-panel border border-app-border bg-panel shadow-panel;
+  }
+
+  .dependencies-toolbar {
+    @apply flex flex-col gap-3 border-b border-app-border p-3 lg:flex-row lg:items-center lg:justify-between;
+  }
+
+  .dependencies-search {
+    @apply flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-app-border bg-app-bg px-3 py-2 text-muted focus-within:border-accent;
+  }
+
+  .dependencies-search input {
+    @apply min-w-0 flex-1 border-0 bg-transparent text-[11px] text-content outline-none placeholder:text-muted;
+  }
+
+  .dependencies-filters {
+    @apply flex flex-wrap gap-1.5;
+  }
+
+  .dependencies-filters button {
+    @apply rounded-md border border-app-border bg-app-bg px-2.5 py-1.5 text-[10px] text-muted transition-colors hover:border-accent hover:text-content;
+  }
+
+  .dependencies-filters button.active {
+    @apply border-accent/50 bg-accent/10 text-accent;
+  }
+
+  .dependencies-list {
+    @apply divide-y divide-app-border;
+  }
+
+  .dependency-row {
+    @apply relative grid grid-cols-1 items-center gap-3 px-4 py-3 md:grid-cols-[minmax(200px,1.25fr)_minmax(115px,.6fr)_minmax(115px,.6fr)_minmax(170px,.85fr)_auto];
+  }
+
+  .dependency-row:hover {
+    @apply bg-app-bg/30;
+  }
+
+  .dependency-name,
+  .dependency-version-cell,
+  .dependency-registry-cell {
+    @apply flex min-w-0 flex-col;
+  }
+
+  .dependency-name strong {
+    @apply overflow-hidden text-xs text-content text-ellipsis whitespace-nowrap;
+  }
+
+  .dependency-name span,
+  .dependency-version-cell span,
+  .dependency-registry-cell span {
+    @apply text-[9px] text-muted;
+  }
+
+  .dependency-version-cell code {
+    @apply overflow-hidden font-mono text-[10px] text-content text-ellipsis whitespace-nowrap;
+  }
+
+  .dependency-registry-cell code {
+    @apply overflow-hidden font-mono text-[9px] text-accent text-ellipsis whitespace-nowrap;
+  }
+
+  .dependency-version-cell code.current {
+    @apply text-success;
+  }
+
+  .dependency-version-cell code.outdated {
+    @apply text-warning;
+  }
+
+  .dependency-version-picker {
+    @apply relative justify-self-start md:justify-self-end;
+  }
+
+  .dependency-version-trigger {
+    @apply inline-flex h-7 items-center gap-0.5 rounded-md border border-app-border bg-app-bg px-2 font-mono text-[10px] text-muted transition-colors hover:border-accent hover:text-content;
+  }
+
+  .dependency-version-trigger.active {
+    @apply border-accent/60 bg-accent/10 text-accent;
+  }
+
+  .dependency-version-popover {
+    @apply absolute top-[calc(100%+6px)] right-0 z-30 flex w-[min(420px,calc(100vw-48px))] flex-col overflow-hidden rounded-popover border border-app-border bg-panel shadow-floating;
+  }
+
+  .dependency-version-head {
+    @apply flex items-start justify-between gap-3 border-b border-app-border px-3 py-2.5;
+  }
+
+  .dependency-version-head > div {
+    @apply flex min-w-0 flex-col;
+  }
+
+  .dependency-version-head strong {
+    @apply overflow-hidden text-xs text-content text-ellipsis whitespace-nowrap;
+  }
+
+  .dependency-version-head span {
+    @apply text-[9px] text-muted;
+  }
+
+  .dependency-version-head code {
+    @apply shrink-0 rounded bg-success/10 px-2 py-1 font-mono text-[9px] text-success;
+  }
+
+  .dependency-version-registry {
+    @apply flex items-center justify-between gap-3 border-b border-app-border bg-app-bg/45 px-3 py-2 text-[9px] text-muted;
+  }
+
+  .dependency-version-registry > span {
+    @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+
+  .dependency-version-registry code {
+    @apply font-mono text-accent;
+  }
+
+  .dependency-version-registry button {
+    @apply inline-flex shrink-0 appearance-none items-center gap-1 rounded border border-app-border bg-transparent px-2 py-1 text-[8px] text-muted transition-colors hover:border-accent/40 hover:bg-accent/5 hover:text-accent disabled:cursor-wait disabled:opacity-50;
+  }
+
+  .dependency-version-state,
+  .dependencies-empty {
+    @apply flex min-h-28 items-center justify-center gap-2 px-4 text-[10px] text-muted;
+  }
+
+  .dependency-version-state.error {
+    @apply text-danger;
+  }
+
+  .dependency-version-list {
+    @apply max-h-64 space-y-1 overflow-y-auto bg-panel p-1.5;
+  }
+
+  .dependency-peer-check {
+    @apply border-t border-app-border bg-app-bg/25 px-3 py-2.5;
+  }
+
+  .dependency-peer-check > header {
+    @apply mb-2 flex items-center justify-between text-[9px] font-medium text-muted;
+  }
+
+  .dependency-peer-check > header small {
+    @apply inline-flex items-center gap-1 text-[8px] text-muted;
+  }
+
+  .dependency-peer-check > header small.compatible {
+    @apply text-success;
+  }
+
+  .dependency-peer-check > header small.blocked {
+    @apply text-danger;
+  }
+
+  .dependency-peer-list {
+    @apply max-h-36 space-y-1 overflow-y-auto;
+  }
+
+  .dependency-peer-item {
+    @apply grid grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-1.5 rounded border border-app-border px-2 py-1.5 text-muted;
+  }
+
+  .dependency-peer-item.compatible {
+    @apply border-success/25 text-success;
+  }
+
+  .dependency-peer-item.incompatible,
+  .dependency-peer-item.missing,
+  .dependency-peer-item.unknown {
+    @apply border-danger/25 text-danger;
+  }
+
+  .dependency-peer-item > div {
+    @apply flex min-w-0 flex-col;
+  }
+
+  .dependency-peer-item strong {
+    @apply overflow-hidden text-[9px] text-content text-ellipsis whitespace-nowrap;
+  }
+
+  .dependency-peer-item span,
+  .dependency-peer-item code {
+    @apply font-mono text-[8px];
+  }
+
+  .dependency-peer-message {
+    @apply flex items-center gap-1.5 text-[9px] text-muted;
+  }
+
+  .dependency-peer-message.error,
+  .dependency-install-blocked {
+    @apply text-danger;
+  }
+
+  .dependency-version-option {
+    @apply flex w-full appearance-none items-center justify-between gap-3 rounded-md border border-app-border/45 bg-transparent px-2.5 py-2 text-left text-muted transition-colors hover:border-accent/35 hover:bg-accent/5 hover:text-content;
+  }
+
+  .dependency-version-option.selected {
+    @apply border-accent/40 bg-accent/10 text-accent;
+  }
+
+  .dependency-version-option > span:first-child {
+    @apply flex min-w-0 items-center gap-2;
+  }
+
+  .dependency-version-option code {
+    @apply font-mono text-[10px];
+  }
+
+  .dependency-version-tags {
+    @apply flex shrink-0 gap-1;
+  }
+
+  .dependency-version-tags small {
+    @apply rounded border border-app-border/60 bg-app-bg/70 px-1.5 py-0.5 text-[8px] text-muted;
+  }
+
+  .dependency-version-option.selected .dependency-version-tags small {
+    @apply border-accent/25 bg-accent/10 text-accent;
+  }
+
+  .dependency-version-footer {
+    @apply flex min-h-11 flex-wrap items-center justify-end gap-2 border-t border-app-border bg-app-bg/45 px-3 py-2 text-[9px] text-muted;
+  }
+
+  .dependency-install-button {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-success/45 bg-success/10 px-2.5 py-1.5 text-[10px] text-success transition-colors hover:bg-success/20 disabled:cursor-not-allowed disabled:opacity-45;
+  }
+}

@@ -1,8 +1,7 @@
 // src/components/GraphTooltip.tsx
 import type { PropType } from 'vue'
 import type { SemanticGraphNode } from '../lib/graph-adapter'
-import { createCommentVNode, defineComponent } from 'vue'
-import { shortPath } from '../lib/format'
+import { createCommentVNode, defineComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { primaryStatusTag } from '../lib/graph-adapter'
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -34,21 +33,54 @@ export default defineComponent({
     y: { type: Number, default: 0 },
   },
   setup(props) {
+    const position = ref({ x: props.x + 14, y: props.y + 14 })
+    const dragging = ref(false)
+    let dragOffset = { x: 0, y: 0 }
+
+    watch(() => [props.x, props.y] as const, ([x, y]) => {
+      if (!dragging.value)
+        position.value = { x: x + 14, y: y + 14 }
+    })
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!dragging.value)
+        return
+      position.value = { x: event.clientX - dragOffset.x, y: event.clientY - dragOffset.y }
+    }
+    const stopDragging = () => {
+      dragging.value = false
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', stopDragging)
+    }
+    const startDragging = (event: PointerEvent) => {
+      const target = event.currentTarget as HTMLElement
+      const rect = target.closest('.graph-tooltip')?.getBoundingClientRect()
+      if (!rect)
+        return
+      dragging.value = true
+      dragOffset = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+      window.addEventListener('pointermove', onPointerMove)
+      window.addEventListener('pointerup', stopDragging)
+    }
+    onBeforeUnmount(stopDragging)
+
     return () => {
       const node = props.node
       if (!node)
         return createCommentVNode('v-if')
       const statusTag = primaryStatusTag(node.statusTags)
       return (
-        <div class="graph-tooltip" role="tooltip" style={{ left: `${props.x + 14}px`, top: `${props.y + 14}px` }}>
-          <strong>{shortPath(node.label, 40)}</strong>
+        <div class={{ 'graph-tooltip': true, 'dragging': dragging.value }} role="tooltip" style={{ left: `${position.value.x}px`, top: `${position.value.y}px` }}>
+          <div class="graph-tooltip-heading" onPointerdown={startDragging}>
+            <i class={`graph-tooltip-source ${node.source}`} />
+            <strong title={node.path}>{node.label}</strong>
+          </div>
+          <small class="graph-tooltip-kind">
+            {FILE_TYPE_LABELS[node.fileType] ?? node.fileType}
+            {' · '}
+            {SOURCE_LABELS[node.source] ?? node.source}
+          </small>
           <dl>
-            <dt>类型</dt>
-            <dd>
-              {FILE_TYPE_LABELS[node.fileType] ?? node.fileType}
-              {' · '}
-              {SOURCE_LABELS[node.source] ?? node.source}
-            </dd>
             <dt>归属</dt>
             <dd>{node.subpackage ?? node.chunk ?? '主包'}</dd>
             <dt>关系</dt>

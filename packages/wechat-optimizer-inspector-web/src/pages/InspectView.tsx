@@ -1,8 +1,10 @@
 import { defineComponent, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ArtifactPreviewMetrics from '../components/ArtifactPreviewMetrics'
 import DiagnosticsList from '../components/DiagnosticsList'
 import { useAnalysis } from '../state/analysis'
 import { useBridge } from '../state/bridge'
+import { createArtifactPreviewView, createInspectionViewModel } from './inspect-view-model'
 
 export default defineComponent({
   name: 'InspectView',
@@ -44,10 +46,10 @@ export default defineComponent({
 
     return () => {
       const inspection = analysis.state.inspection ?? {}
-      const project = inspection.project as Record<string, any> | undefined
-      const adapter = inspection.adapter as Record<string, any> | undefined
+      const view = createInspectionViewModel(inspection)
       const diagnostics = (inspection.diagnostics ?? inspection.detectionDiagnostics ?? []) as any[]
       const preview = inspection.preview as Record<string, any> | undefined
+      const previewView = createArtifactPreviewView(preview)
       return (
         <div class="inspect-page">
           <div class="page-heading">
@@ -64,13 +66,13 @@ export default defineComponent({
               <h2>项目与适配器</h2>
               <div class="selection-kv">
                 <dt>项目</dt>
-                <dd>{project?.name ?? inspection.projectName ?? '检测中…'}</dd>
+                <dd>{view.projectName ?? (busy.value ? '检测中…' : '未识别')}</dd>
                 <dt>版本</dt>
-                <dd>{project?.version ?? '—'}</dd>
+                <dd>{view.projectVersion ?? '—'}</dd>
                 <dt>适配器</dt>
-                <dd class="mono">{adapter?.id ?? inspection.adapterId ?? '自动检测中…'}</dd>
+                <dd class="mono">{view.adapterId ?? (busy.value ? '自动检测中…' : '未识别')}</dd>
                 <dt>来源</dt>
-                <dd>{inspection.adapterSource ?? adapter?.source ?? 'auto'}</dd>
+                <dd>{view.adapterSource ?? 'auto'}</dd>
               </div>
               <div class="candidate-list">
                 <strong>候选依据</strong>
@@ -96,32 +98,14 @@ export default defineComponent({
                   · 非正式 preview
                 </dd>
                 <dt>输出目录</dt>
-                <dd class="mono">{preview?.directory ?? inspection.outputDirectory ?? '尚未生成'}</dd>
+                <dd class="mono">{preview?.directory ?? view.outputDirectory ?? '尚未生成'}</dd>
               </div>
-              <div class="preview-metrics">
-                <div>
-                  <b>{preview?.size ?? '—'}</b>
-                  <span>总大小</span>
-                </div>
-                <div>
-                  <b>{preview?.fileCount ?? '—'}</b>
-                  <span>文件数</span>
-                </div>
-                <div>
-                  <b>{preview?.packages ?? '—'}</b>
-                  <span>分包</span>
-                </div>
-              </div>
+              <ArtifactPreviewMetrics preview={previewView} />
             </article>
           </section>
           <section class="card inspect-card">
             <h2>配置来源</h2>
-            <p class="muted">
-              {inspection.config?.source ?? 'default'}
-              {' '}
-              · 当前页面只展示有效配置，不会自动修改项目文件。
-            </p>
-            <pre class="config-preview">{JSON.stringify(inspection.plan ?? inspection.config ?? {}, null, 2)}</pre>
+            <p class="config-source-path mono">{view.configPath ?? '未找到配置文件'}</p>
           </section>
           {diagnostics.length > 0 && (
             <section class="card inspect-card">

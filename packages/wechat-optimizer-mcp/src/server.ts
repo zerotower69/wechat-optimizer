@@ -80,6 +80,37 @@ function mapSourceLocations(root: string, nodes: readonly VisualizationNode[], a
   })
 }
 
+function createCurrentOptimizationContext(root: string, options: OptimizerMcpServerOptions) {
+  const reports = loadOptimizerReports(root)
+  const currentStage = getStage(reports, 'after') ?? getStage(reports, 'plan') ?? getStage(reports, 'before') ?? emptyStage('after')
+  const config = loadInspectorConfig({ root })
+  const decisions = reports.decisions.map(normalizeStrategyDecision).filter((decision): decision is NonNullable<typeof decision> => Boolean(decision))
+  const crossSubpackageReferences = findCrossSubpackageReferences(reports)
+  const diagnostics = createDiagnostics(collectDiagnosticInputs(root))
+  const current = path.join(root, 'node_modules/.cache/zero-wechat-optimizer/current.json')
+  const fresh = fs.existsSync(current) && Boolean(reports.before && reports.after && reports.wechatBefore && reports.wechatAfter)
+  return {
+    revision: getOptimizerRevision({ root }),
+    reportStatus: fresh ? 'fresh' : fs.existsSync(current) ? 'stale' : 'missing',
+    manifest: readProjectManifest(root),
+    config: {
+      source: config.source,
+      diagnostics: config.diagnostics,
+      value: sanitizeConfigValue(config.config),
+    },
+    graph: {
+      stage: currentStage.stage,
+      summary: currentStage.summary,
+      nodes: mapSourceLocations(root, currentStage.nodes, options.source?.allowRead),
+      links: currentStage.links,
+    },
+    sizeComparison: createPackageSizeComparison(reports) ?? null,
+    crossSubpackageReferences,
+    decisions,
+    diagnostics,
+  }
+}
+
 export function createOptimizerMcpServer(projectRoot: string, options: OptimizerMcpServerOptions = {}) {
   const root = path.resolve(projectRoot)
   const server = new McpServer({
@@ -87,7 +118,7 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
     version: '1.0.0',
   }, {
     capabilities: { tools: {}, resources: {}, prompts: {} },
-    instructions: 'Read-only inspection of uni-app optimizer projects: reports, strategy decisions, diagnostics, project metadata, and allow-listed source mapping. This server never runs builds or writes source files.',
+    instructions: 'Inspect WeChat mini-program optimization projects through current reports, configuration, dependency graphs, package-size evidence, strategy decisions, diagnostics, and allow-listed source mapping. Read-only tools never run builds or write source files; mutation tools require explicit confirmation and policy enablement.',
   })
 
   const loadReports = () => loadOptimizerReports(root)
@@ -236,6 +267,57 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
   }, () => {
     const config = loadInspectorConfig({ root })
     return textResult({ source: config.source, diagnostics: config.diagnostics, config: sanitizeConfigValue(config.config) })
+  })
+
+  server.registerTool('inspect_current_optimization_context', {
+    title: 'Inspect current optimization context',
+    description: 'Read the complete current optimization context in one call: project manifest, effective config, latest dependency graph, package-size comparison, cross-subpackage references, strategy decisions, diagnostics, revision, and report freshness.',
+    inputSchema: {},
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, () => textResult(createCurrentOptimizationContext(root, options)))
+
+  server.registerTool('get_packaging_optimization_guidance', {
+    title: 'Get packaging optimization guidance',
+    description: 'Explain how to update Inspector configuration and verify optimized WeChat packaging using the current project evidence. Returns a safe, review-first workflow and the relevant supported config sections.',
+    inputSchema: {
+      goal: z.string().optional(),
+    },
+    annotations: READ_ONLY_ANNOTATIONS,
+  }, ({ goal }) => {
+    const context = createCurrentOptimizationContext(root, options)
+    const recommendations: string[] = []
+    if (context.crossSubpackageReferences.length)
+      recommendations.push('Review cross-subpackage references before moving dependencies; shared imports may force duplication or main-package retention.')
+    if (context.graph.summary.duplicatePackages)
+      recommendations.push('Prioritize duplicated node_modules packages and verify each placement decision against package boundaries.')
+    if (context.diagnostics.some(item => item.level === 'error'))
+      recommendations.push('Resolve error-level diagnostics before changing package placement rules.')
+    if (!context.sizeComparison)
+      recommendations.push('Run the integrated baseline and optimized builds before claiming package-size improvement.')
+    return textResult({
+      goal: goal || 'Reduce the main package and avoid incompatible cross-subpackage placement.',
+      configTarget: context.config.source ?? 'inspector.config.ts',
+      supportedConfigSections: {
+        optimizer: {
+          mainPackage: ['modules', 'dependencies'],
+          dependencies: ['strategy', 'exclude', 'shared'],
+          experimental: ['copyToSubpackages'],
+          chunkPriority: ['optimizer', 'user'],
+        },
+        analysis: ['adapter', 'customAdapter', 'build.baseline', 'build.optimized', 'build.budgets'],
+        mcp: ['allowMutations', 'allowGitMutations'],
+      },
+      workflow: [
+        'Call inspect_current_optimization_context and cite concrete nodes, links, packages, decisions, and diagnostics.',
+        'Propose the smallest inspector.config change; do not rewrite detected build commands without evidence.',
+        'Preview configuration changes and explain package-placement risks before requesting confirmation.',
+        'Run the integrated baseline and optimized build through the Bridge only after explicit confirmation.',
+        'Compare official package measurements when available; label static estimates as estimates.',
+        'Re-read the current context and verify revision, diagnostics, cross-package references, and budgets.',
+      ],
+      recommendations,
+      evidence: context,
+    })
   })
 
   server.registerTool('inspect_diagnostics', {

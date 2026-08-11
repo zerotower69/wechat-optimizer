@@ -2,6 +2,7 @@ import { defineComponent, onMounted, onUnmounted, ref } from 'vue'
 import { shortPath } from '../lib/format'
 import { useSourceModal } from '../state/source-modal'
 import AuthGate from './AuthGate'
+import SourceCodeBlock from './SourceCodeBlock'
 
 const UNRESOLVED_REASONS: Record<string, string> = {
   'virtual-module-unresolved': '该模块是虚拟模块，无法映射到磁盘文件。',
@@ -53,16 +54,12 @@ export default defineComponent({
         )
       }
       else if (data.content) {
-        const selected = data.content.selectedRange
-        const lines = data.content.content.split('\n')
         body = (
-          <pre>
-            {lines.map((line, index) => {
-              const lineNumber = index + 1
-              const isSelected = selected && lineNumber >= selected.startLine && lineNumber <= selected.endLine
-              return <span class={`line${isSelected ? ' selected' : ''}`}>{line || ' '}</span>
-            })}
-          </pre>
+          <SourceCodeBlock
+            content={data.content.content}
+            language={data.content.language}
+            selectedRange={data.content.selectedRange}
+          />
         )
       }
 
@@ -92,9 +89,8 @@ export default defineComponent({
               )}
               <span style="flex:1" />
               {ready && (
-                <>
+                <div class="capsule-button-group source-toolbar-actions" role="group" aria-label="源码操作">
                   <button
-                    class="btn secondary"
                     onClick={() => {
                       if (!data.content)
                         return
@@ -108,9 +104,9 @@ export default defineComponent({
                   >
                     {copied.value ? '已复制' : '复制源码'}
                   </button>
-                  <button class="btn secondary" onClick={() => void modal.openInEditor('vscode')}>在 VS Code 打开</button>
-                  <button class="btn secondary" onClick={() => void modal.openInEditor('system')}>系统默认打开</button>
-                </>
+                  <button onClick={() => void modal.openInEditor('vscode')}>在 VS Code 打开</button>
+                  <button onClick={() => void modal.openInEditor('system')}>系统默认打开</button>
+                </div>
               )}
             </div>
             {modal.state.editorMessage && <div class="alert error" style="margin:8px 16px 0">{modal.state.editorMessage}</div>}

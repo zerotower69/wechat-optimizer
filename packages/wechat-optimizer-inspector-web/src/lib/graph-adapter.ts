@@ -8,6 +8,10 @@ export type GraphFileType = 'vue' | 'ts' | 'js' | 'json' | 'css' | 'wxml' | 'wxs
 export type GraphSourceTag = 'SOURCE' | 'NPM' | 'CHUNK' | 'VIRTUAL' | 'ASSET' | 'UNRESOLVED'
 export type GraphStatusTag = 'MOVED' | 'CONFLICT' | 'ENTRY' | 'DUPLICATE' | 'RETAINED' | 'SKIPPED'
 
+export function canViewSource(node: Pick<SemanticGraphNode, 'source'>): boolean {
+  return node.source === 'source' || node.source === 'npm'
+}
+
 export interface SemanticGraphNode {
   id: string
   path: string
