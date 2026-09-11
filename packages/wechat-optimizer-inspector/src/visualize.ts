@@ -963,7 +963,9 @@ export function createVisualizationHtml(model: VisualizationModel) {
       const source = relationDisplayName(moduleIndex, relation.source);
       const target = relationDisplayName(moduleIndex, relation.target);
       const relationType = [relation.type, relation.referenceType].filter(Boolean).join(' · ') || 'unknown';
-      const status = relation.unresolved ? 'Unresolved' : 'Resolved';
+      const status = relation.unresolved
+        ? 'Unresolved · ' + (relation.unresolvedMessage || '未提供具体原因')
+        : 'Resolved';
       const directionLabel = direction ? direction + ' · ' : '';
       return '<button type="button" class="modal-relation" data-relation-key="' + escapeHtml(relation.key) + '" data-relation-source="' + escapeHtml(relation.source) + '" data-relation-target="' + escapeHtml(relation.target) + '"><span class="relation-endpoint"><span class="relation-endpoint-label">Source</span><span class="relation-source two-line-clamp" title="' + escapeHtml(source) + '">' + escapeHtml(source) + '</span></span><span class="relation-arrow" aria-hidden="true">→</span><span class="relation-endpoint"><span class="relation-endpoint-label">Target</span><span class="relation-target two-line-clamp" title="' + escapeHtml(target) + '">' + escapeHtml(target) + '</span></span><span class="relation-meta"><span>' + escapeHtml(directionLabel + relationType) + '</span><span class="relation-status ' + (relation.unresolved ? 'unresolved' : 'resolved') + '">' + status + '</span></span></button>';
     }

@@ -128,4 +128,20 @@ describe('staticDependencyGraph', () => {
       metadata: { virtualProtocol: 'uniapp-legacy', independent: false },
     })
   })
+
+  it('projects virtual module parse failures with an explicit unresolved reason', () => {
+    const graph = createStaticDependencyGraph({
+      getModuleIds: () => ['uniComponent://'],
+      getModuleInfo: () => ({ isEntry: false, importers: [], importedIds: [], dynamicallyImportedIds: [] }),
+    }, {
+      normalizeId: id => id,
+      classify: () => ({ scope: 'main', isVirtual: true, virtualType: 'component' }),
+    })
+    const source = toSourceDependencyGraph(graph.toSnapshot())
+    expect(source.nodes[0]).toMatchObject({
+      unresolvedReason: 'virtual-module-payload-invalid',
+      unresolvedMessage: expect.stringContaining('Unable to parse uni-app virtual module'),
+    })
+    expect(source.diagnostics).toHaveLength(1)
+  })
 })

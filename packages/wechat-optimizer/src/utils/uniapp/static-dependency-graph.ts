@@ -278,8 +278,13 @@ export function createStaticDependencyGraph(
 }
 
 export function toSourceDependencyGraph(snapshot: StaticDependencyGraphSnapshot): SourceDependencyGraph {
+  const diagnostics: unknown[] = []
   const nodes = snapshot.nodes.map((node) => {
-    const virtual = node.isVirtual ? parseVirtualModule(node.id).descriptor : undefined
+    const virtualResult = node.isVirtual ? parseVirtualModule(node.id) : undefined
+    const virtual = virtualResult?.descriptor
+    if (virtualResult?.diagnostics.length)
+      diagnostics.push(...virtualResult.diagnostics)
+    const unresolved = virtualResult?.diagnostics[0]
     return {
       id: node.id,
       kind: virtual?.type ?? (node.scope === 'node-modules' ? 'npm-package-module' : 'source-file'),
@@ -287,6 +292,8 @@ export function toSourceDependencyGraph(snapshot: StaticDependencyGraphSnapshot)
       scope: node.scope,
       source: virtual?.filepath ?? node.normalizedId,
       packageName: node.nodeModulePackage,
+      unresolvedReason: unresolved ? 'virtual-module-payload-invalid' as const : undefined,
+      unresolvedMessage: unresolved?.message,
       metadata: {
         isEntry: node.isEntry,
         subpackageRoot: virtual?.independentRoot ?? node.subpackageRoot,
@@ -310,7 +317,7 @@ export function toSourceDependencyGraph(snapshot: StaticDependencyGraphSnapshot)
     nodes,
     relations,
     fingerprint,
-    diagnostics: [],
+    diagnostics,
     placements: snapshot.placements,
   }
 }

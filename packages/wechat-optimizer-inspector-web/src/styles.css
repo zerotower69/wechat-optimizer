@@ -445,3 +445,7 @@ button.btn.secondary:hover { background: var(--bg-panel-alt); }
 @keyframes node-breathe { 50% { transform: scale(1.06); } } @keyframes track-flow { to { background-position: -180% 0; } } @keyframes pipeline-shimmer { to { transform: translateX(360%); } }
 @media (max-width: 760px) { .inspect-page, .loading-page { padding: 16px; }.inspect-grid, .loading-columns { grid-template-columns: 1fr; }.page-heading { flex-direction: column; }.pipeline { padding: 18px 14px; }.pipeline-summary { align-items: flex-start; }.pipeline-node { width: 28px; height: 28px; font-size: 10px; }.pipeline-step::after { top: 14px; left: calc(50% + 20px); width: calc(100% - 40px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .001ms !important; } }
+.unresolved-explanation { margin: 12px 0; padding: 10px; border: 1px solid #70464a; background: #2b1f22; overflow-wrap: anywhere; }
+.unresolved-explanation strong { color: #ffb3b8; }
+.unresolved-explanation small { color: #c98f95; font-family: var(--mono); overflow-wrap: anywhere; }
+.graph-tooltip-unresolved { margin: 8px 0 0; color: #ffb3b8; overflow-wrap: anywhere; }

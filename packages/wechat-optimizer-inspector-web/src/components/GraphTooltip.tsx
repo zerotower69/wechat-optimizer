@@ -80,6 +80,12 @@ export default defineComponent({
             {' · '}
             {SOURCE_LABELS[node.source] ?? node.source}
           </small>
+          {node.source === 'unresolved' && (
+            <p class="graph-tooltip-unresolved" role="status">
+              解析失败：
+              {node.unresolvedMessage ?? '未提供具体原因（旧报告）'}
+            </p>
+          )}
           <dl>
             <dt>归属</dt>
             <dd>{node.subpackage ?? node.chunk ?? '主包'}</dd>

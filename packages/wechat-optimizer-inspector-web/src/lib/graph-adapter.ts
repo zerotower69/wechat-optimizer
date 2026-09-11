@@ -21,6 +21,8 @@ export interface SemanticGraphNode {
   subpackage?: string
   chunk?: string
   packageName?: string
+  unresolvedReason?: string
+  unresolvedMessage?: string
   isEntry: boolean
   sourceTags: GraphSourceTag[]
   statusTags: GraphStatusTag[]
@@ -90,6 +92,12 @@ export function classifySource(node: GraphStageNode): GraphNodeSource {
   if (extension || normalizeModuleId(node.id).includes('/'))
     return 'source'
   return 'unresolved'
+}
+
+function unresolvedDetails(node: GraphStageNode, source: GraphNodeSource): Pick<SemanticGraphNode, 'unresolvedReason' | 'unresolvedMessage'> {
+  if (source !== 'unresolved')
+    return {}
+  return { unresolvedReason: node.unresolvedReason ?? 'unknown', unresolvedMessage: node.unresolvedMessage ?? '未提供具体原因（旧报告）' }
 }
 
 export function classifyFileType(node: GraphStageNode): GraphFileType {
@@ -195,6 +203,7 @@ export function createSemanticGraph(input: GraphAdapterInput): SemanticGraph {
       subpackage: node.subpackage,
       chunk: node.chunk,
       packageName: node.packageName,
+      ...unresolvedDetails(node, source),
       isEntry: Boolean(node.isEntry),
       sourceTags: [SOURCE_TAG_BY_SOURCE[source]],
       statusTags,

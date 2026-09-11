@@ -25,6 +25,8 @@ export interface ModuleRelation {
   referenceType: string
   request: string
   unresolved: boolean
+  unresolvedReason?: 'not-in-report'
+  unresolvedMessage?: string
 }
 
 export interface ModuleIndex {
@@ -107,6 +109,10 @@ export function buildModuleIndex(stage: VisualizationStage): ModuleIndex {
       referenceType,
       request,
       unresolved: !sourceModule || !targetModule,
+      unresolvedReason: !sourceModule || !targetModule ? 'not-in-report' : undefined,
+      unresolvedMessage: !sourceModule || !targetModule
+        ? `关系端点未出现在当前阶段报告中${!sourceModule && !targetModule ? '' : !sourceModule ? '：来源节点缺失' : '：目标节点缺失'}`
+        : undefined,
     }
 
     if (sourceModule) {

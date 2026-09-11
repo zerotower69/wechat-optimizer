@@ -7,6 +7,8 @@ export interface GraphStageNode {
   extension?: string
   chunk?: string
   isEntry?: boolean
+  unresolvedReason?: string
+  unresolvedMessage?: string
 }
 
 export interface GraphStageLink {

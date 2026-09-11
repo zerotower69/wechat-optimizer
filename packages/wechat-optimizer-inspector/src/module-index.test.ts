@@ -146,6 +146,10 @@ describe('buildModuleIndex', () => {
       { sourcePackage: 'pages-client', targetPackage: 'main' },
       { sourcePackage: 'main', targetPackage: 'main' },
     ])
+    expect(index.unresolvedRelations[0]).toMatchObject({
+      unresolvedReason: 'not-in-report',
+      unresolvedMessage: expect.stringContaining('当前阶段报告'),
+    })
     expect(index.crossPackageRelations['main->pages-client'].map(({ key }) => key)).toEqual([
       'static:unknown:missing-source.ts->pages-client/components/card.ts:./card',
     ])

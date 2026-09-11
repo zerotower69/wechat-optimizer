@@ -4,6 +4,7 @@ import process from 'node:process'
 export type AnalysisMode = 'analyze' | 'optimize'
 export type AnalysisMeasurement = 'measured' | 'preview' | 'estimated'
 export type RecommendationStatus = 'suggested' | 'accepted' | 'rejected' | 'skipped'
+export type UnresolvedReason = 'virtual-module-payload-invalid' | 'source-file-missing' | 'unsupported-module-id' | 'external-module' | 'dynamic-reference' | 'alias-not-resolved' | 'easycom-unresolved' | 'ambiguous-match' | 'not-in-report' | 'unknown'
 
 export interface SourceGraphNode {
   readonly id: string
@@ -12,6 +13,8 @@ export interface SourceGraphNode {
   readonly scope: 'main' | 'subpackage' | 'node-modules' | 'external' | 'unknown'
   readonly source?: string
   readonly packageName?: string
+  readonly unresolvedReason?: UnresolvedReason
+  readonly unresolvedMessage?: string
   readonly metadata?: Readonly<Record<string, unknown>>
 }
 
@@ -22,6 +25,8 @@ export interface SourceGraphRelation {
   readonly targetId: string
   readonly dynamic?: boolean
   readonly crossesPackageBoundary?: boolean
+  readonly unresolvedReason?: UnresolvedReason
+  readonly unresolvedMessage?: string
   readonly metadata?: Readonly<Record<string, unknown>>
 }
 

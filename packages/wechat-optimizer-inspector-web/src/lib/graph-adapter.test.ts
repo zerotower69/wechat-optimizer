@@ -79,6 +79,15 @@ describe('classifySource', () => {
   })
 })
 
+describe('createSemanticGraph unresolved details', () => {
+  it('preserves the reason and message for unresolved nodes', () => {
+    const graph = createSemanticGraph({
+      report: makeReport([{ id: 'missing-component', unresolvedReason: 'easycom-unresolved', unresolvedMessage: '没有匹配到 easycom 组件' }]),
+    })
+    expect(graph.nodes[0]).toMatchObject({ source: 'unresolved', unresolvedReason: 'easycom-unresolved', unresolvedMessage: '没有匹配到 easycom 组件' })
+  })
+})
+
 describe('classifyFileType', () => {
   it.each([
     ['pages/index.vue', 'vue'],

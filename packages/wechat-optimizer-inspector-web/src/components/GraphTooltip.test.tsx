@@ -49,6 +49,11 @@ describe('graphTooltip', () => {
     expect(wrapper.text()).toContain('主包')
   })
 
+  it('shows why an unresolved node cannot be resolved', () => {
+    const wrapper = mount(GraphTooltip, { props: { node: makeNode({ source: 'unresolved', sourceTags: ['UNRESOLVED'], unresolvedMessage: '没有匹配到 easycom 组件' }), x: 20, y: 30 } })
+    expect(wrapper.text()).toContain('没有匹配到 easycom 组件')
+  })
+
   it('can be dragged by its heading', async () => {
     const wrapper = mount(GraphTooltip, { props: { node: makeNode(), x: 20, y: 30 } })
     await wrapper.get('.graph-tooltip-heading').trigger('pointerdown', { clientX: 40, clientY: 60 })

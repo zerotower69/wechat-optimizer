@@ -76,6 +76,21 @@ export default defineComponent({
             {node.sourceTags.map(tag => <span key={tag} class={`tag source ${node.source}`}>{tag}</span>)}
             {node.statusTags.map(tag => <span key={tag} class={`tag status ${tag.toLowerCase()}`}>{tag}</span>)}
           </div>
+          {node.source === 'unresolved' && (
+            <section class="unresolved-explanation" role="status">
+              <strong>解析状态：未解析</strong>
+              <dl class="selection-kv">
+                <dt>原因</dt>
+                <dd>{node.unresolvedMessage ?? '未提供具体原因（旧报告）'}</dd>
+              </dl>
+              {node.unresolvedReason && (
+                <small>
+                  代码：
+                  {node.unresolvedReason}
+                </small>
+              )}
+            </section>
+          )}
           <dl class="selection-kv">
             <dt>阶段</dt>
             <dd>{props.stage}</dd>
