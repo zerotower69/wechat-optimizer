@@ -16,8 +16,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: bridgeTarget, changeOrigin: true },
-      '/source': { target: bridgeTarget.replace(/^http/, 'ws'), ws: true },
+      '/api': { target: bridgeTarget, changeOrigin: true, headers: { origin: bridgeTarget } },
+      '/source': { target: bridgeTarget.replace(/^http/, 'ws'), ws: true, rewriteWsOrigin: true },
     },
   },
 })
