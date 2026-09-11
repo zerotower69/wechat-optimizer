@@ -10,7 +10,7 @@ describe('build settings form', () => {
     expect(source).toContain('analysis.budgets')
     expect(source).toContain('allowMutations')
     expect(source).toContain('allowGitMutations')
-    expect(source).toContain('不会自动写入 package.json')
+    expect(source).toContain('当前为只读检测结果')
     expect(source).toContain('Node 运行时（NVM）')
     expect(source).toContain('configureNodeRuntime')
     expect(source).toContain('安装并使用此版本')

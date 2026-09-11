@@ -37,7 +37,6 @@ export default defineComponent({
     const allowGitMutations = ref(false)
     const loaded = ref(false)
     const error = ref('')
-    const saved = ref(false)
     const nodeRuntime = ref<NodeRuntimeForm>({})
     const nodeVersion = ref('')
     const nodeBusy = ref(false)
@@ -79,11 +78,6 @@ export default defineComponent({
 
     const reset = () => {
       void readSettings()
-      saved.value = false
-    }
-
-    const save = () => {
-      saved.value = true
     }
 
     const prepareNode = async () => {
@@ -172,15 +166,15 @@ export default defineComponent({
                   <legend>{label === 'baseline' ? '优化前 / baseline' : '优化后 / optimized'}</legend>
                   <label>
                     程序
-                    <input value={stage.value.executable} onInput={(event) => { stage.value.executable = (event.target as HTMLInputElement).value }} />
+                    <input readOnly value={stage.value.executable} />
                   </label>
                   <label>
                     参数
-                    <input value={stage.value.args} onInput={(event) => { stage.value.args = (event.target as HTMLInputElement).value }} />
+                    <input readOnly value={stage.value.args} />
                   </label>
                   <label>
                     微信输出目录
-                    <input value={stage.value.outputDirectory} onInput={(event) => { stage.value.outputDirectory = (event.target as HTMLInputElement).value }} />
+                    <input readOnly value={stage.value.outputDirectory} />
                   </label>
                   <small class="field-source">
                     来源：
@@ -192,26 +186,26 @@ export default defineComponent({
                 <legend>analysis.budgets</legend>
                 <label>
                   总包硬限制（bytes）
-                  <input inputmode="numeric" value={totalBudget.value} onInput={(event) => { totalBudget.value = (event.target as HTMLInputElement).value }} />
+                  <input readOnly inputmode="numeric" value={totalBudget.value} />
                 </label>
                 <label>
                   总包警告阈值（bytes）
-                  <input inputmode="numeric" value={warningBudget.value} onInput={(event) => { warningBudget.value = (event.target as HTMLInputElement).value }} />
+                  <input readOnly inputmode="numeric" value={warningBudget.value} />
                 </label>
                 <label>
                   增长硬限制（%）
-                  <input inputmode="decimal" value={growthBudget.value} onInput={(event) => { growthBudget.value = (event.target as HTMLInputElement).value }} />
+                  <input readOnly inputmode="decimal" value={growthBudget.value} />
                 </label>
                 <small class="field-source">比较结果以 official / estimated 标记，不混淆测量口径。</small>
               </fieldset>
               <fieldset>
                 <legend>mcp mutation flags</legend>
                 <label class="checkbox">
-                  <input type="checkbox" checked={allowMutations.value} onChange={(event) => { allowMutations.value = (event.target as HTMLInputElement).checked }} />
+                  <input type="checkbox" checked={allowMutations.value} disabled />
                   允许配置 mutation
                 </label>
                 <label class="checkbox">
-                  <input type="checkbox" checked={allowGitMutations.value} disabled={!allowMutations.value} onChange={(event) => { allowGitMutations.value = (event.target as HTMLInputElement).checked }} />
+                  <input type="checkbox" checked={allowGitMutations.value} disabled />
                   允许 Git mutation
                 </label>
                 <small class="field-source">Git mutation 必须同时开启 allowMutations。</small>
@@ -219,8 +213,7 @@ export default defineComponent({
             </div>
             <div class="settings-actions">
               <button class="btn secondary" onClick={reset}>恢复默认</button>
-              <button class="btn" onClick={save}>保存本次覆盖</button>
-              {saved.value && <span class="muted">已保存到当前页面，不会自动写入 package.json</span>}
+              <span class="muted">当前为只读检测结果，配置请修改项目中的 inspector.config.ts。</span>
             </div>
           </>
         )}
