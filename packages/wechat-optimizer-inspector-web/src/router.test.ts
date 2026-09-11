@@ -39,10 +39,9 @@ describe('inspector route guards', () => {
     expect(route?.meta.requiresFresh).not.toBe(true)
   })
 
-  it('registers build settings as an independent route outside the analysis freshness gate', () => {
+  it('does not expose duplicate build settings as an independent route', () => {
     const router = createAppRouter(createMemoryHistory())
     const route = router.getRoutes().find(item => item.path === '/settings')
-    expect(route?.name).toBe('settings')
-    expect(route?.meta.requiresFresh).not.toBe(true)
+    expect(route).toBeUndefined()
   })
 })

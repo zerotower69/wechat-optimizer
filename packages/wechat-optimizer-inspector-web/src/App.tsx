@@ -27,7 +27,12 @@ export default defineComponent({
 
     watch(() => bridge.state.phase, (phase) => {
       const current = router.currentRoute.value.path
-      if (phase === 'failed' && current !== '/error') {
+      if (phase === 'failed' && bridge.state.authorization.status !== 'authorized') {
+        bridge.state.phase = 'gate'
+        if (current === '/error')
+          void router.replace('/inspect')
+      }
+      else if (phase === 'failed' && current !== '/error') {
         void router.push('/error')
       }
       if (phase === 'ready' && current === '/error') {
