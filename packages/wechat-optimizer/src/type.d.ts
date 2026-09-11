@@ -149,7 +149,7 @@ export interface StrategyOptions {
 }
 
 export interface ReportOptions {
-  graph?: {
+  graph?: boolean | {
     source?: boolean
     before?: boolean
     plan?: boolean

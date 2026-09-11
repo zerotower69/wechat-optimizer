@@ -31,6 +31,9 @@ export class ParseOptions {
 
   get optimizer(): Required<OptimizerOptions> {
     const origin = this.options
+    const graph = origin.report?.graph
+    const graphEnabled = graph === true
+    const graphOptions = typeof graph === 'object' ? graph : undefined
     return {
       features: this.features,
       chunkPriority: origin.chunkPriority ?? 'user',
@@ -51,15 +54,18 @@ export class ParseOptions {
       },
       report: {
         graph: {
-          source: origin.report?.graph?.source ?? false,
-          before: origin.report?.graph?.before ?? false,
-          plan: origin.report?.graph?.plan ?? false,
-          after: origin.report?.graph?.after ?? false,
+          source: graphEnabled || graphOptions?.source === true,
+          before: graphEnabled || graphOptions?.before === true,
+          plan: graphEnabled || graphOptions?.plan === true,
+          after: graphEnabled || graphOptions?.after === true,
+          artifact: graphEnabled || graphOptions?.artifact === true,
         },
         decisions: origin.report?.decisions ?? false,
         onGraph: origin.report?.onGraph ?? (() => {}),
         onSourceGraph: origin.report?.onSourceGraph ?? (() => {}),
         onGraphStages: origin.report?.onGraphStages ?? (() => {}),
+        onArtifactGraph: origin.report?.onArtifactGraph ?? (() => {}),
+        onProvenance: origin.report?.onProvenance ?? (() => {}),
         onDecisions: origin.report?.onDecisions ?? (() => {}),
       },
     } as Required<OptimizerOptions>
