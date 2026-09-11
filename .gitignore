@@ -18,3 +18,9 @@ docs
 .superpowers/**/*.pid
 .worktrees/
 .superpowers/brainstorm/
+.playwright-cli/
+.pnpm-store/
+.repository/
+.scratch/
+.tech-tower/
+output/
