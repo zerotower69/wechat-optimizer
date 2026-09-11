@@ -166,6 +166,8 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
     const hasMore = pageOffset + bounds.maxNodes < payloadNodes.length || pageOffset + bounds.maxRelations < links.length
     return textResult({
       stage,
+      graphRef: `${revision()}:${stage}`,
+      fingerprint: revision(),
       summary: normalized.summary,
       nodes: boundedNodes,
       links: boundedLinks,
