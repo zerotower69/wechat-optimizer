@@ -42,6 +42,13 @@ export function emitOptimizationReports(payload: OptimizationReportPayload) {
     }
   }
 
+  if (stages?.after) {
+    options.onArtifactGraph?.(stages.after)
+    const artifactPath = resolveOutputPath(rootDir, options.graph?.artifact, 'dependency-graph.artifact.json')
+    if (artifactPath)
+      writeJson(artifactPath, stages.after)
+  }
+
   if (stages && Object.keys(stages).length > 0) {
     options.onGraphStages?.(stages)
     const stageOutputs: Array<[keyof OptimizationGraphStages, string]> = [

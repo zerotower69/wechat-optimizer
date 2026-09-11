@@ -43,4 +43,16 @@ describe('emitOptimizationReports', () => {
     })
     expect(JSON.parse(fs.readFileSync(path.join(rootDir, 'node_modules/.cache/zero-wechat-optimizer/dependency-graph.source.json'), 'utf8'))).toEqual(sourceGraph)
   })
+
+  it('writes the artifact graph through its dedicated optional report', () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'optimizer-artifact-report-'))
+    const artifact = { schemaVersion: 1, stage: 'final', nodes: [], links: [], diagnostics: [], packagePaths: {}, dependencies: {} } as const
+    emitOptimizationReports({
+      rootDir,
+      options: { graph: { artifact: true } },
+      stages: { after: artifact },
+      decisions: [],
+    })
+    expect(JSON.parse(fs.readFileSync(path.join(rootDir, 'node_modules/.cache/zero-wechat-optimizer/dependency-graph.artifact.json'), 'utf8'))).toEqual(artifact)
+  })
 })

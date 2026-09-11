@@ -154,11 +154,13 @@ export interface ReportOptions {
     before?: boolean
     plan?: boolean
     after?: boolean
+    artifact?: boolean
   }
   decisions?: boolean
   onGraph?: (snapshot: StaticDependencyGraphSnapshot) => void
   onSourceGraph?: (snapshot: SourceDependencyGraph) => void
   onGraphStages?: (stages: OptimizationGraphStages) => void
+  onArtifactGraph?: (snapshot: ArtifactDependencyGraphSnapshot) => void
   onDecisions?: (decisions: readonly StrategyDecision[]) => void
 }
 
