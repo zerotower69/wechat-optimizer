@@ -411,7 +411,20 @@ export default defineComponent({
                   />
                 </section>
               )
-            : <div class="placeholder graph-placeholder">当前阶段没有标准化 Graph 数据</div>}
+            : (
+                <div class="placeholder graph-placeholder">
+                  <strong>{bundle.value?.availableStages.length ? '当前阶段暂无 Graph 数据' : '尚未生成分析报告'}</strong>
+                  <span>
+                    {bundle.value?.availableStages.length
+                      ? `可用阶段：${bundle.value.availableStages.join(' / ')}；请切换阶段或重新运行分析。`
+                      : '请先在项目检查页完成一次 baseline / optimized 分析。'}
+                  </span>
+                  {bundle.value?.diagnostics.map((diagnostic: any, index) => (
+                    <small key={index}>{diagnostic?.message ?? String(diagnostic)}</small>
+                  ))}
+                  <button class="btn secondary" onClick={() => void router.push('/inspect')}>前往项目检查</button>
+                </div>
+              )}
 
           <div class="analysis-details">
             <div class="section">
