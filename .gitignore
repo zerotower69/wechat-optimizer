@@ -12,12 +12,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 packages/**/dist
-docs
-.superpowers/brainstorm/.last-*
-.superpowers/**/state/
-.superpowers/**/*.pid
 .worktrees/
-.superpowers/brainstorm/
 .playwright-cli/
 .pnpm-store/
 .repository/
