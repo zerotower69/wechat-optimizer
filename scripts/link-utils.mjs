@@ -2,14 +2,14 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-export const defaultPackageName = '@zero/wechat-optimizer'
+export const defaultPackageName = '@kaitow/wechat-optimizer'
 
 export const knownWorkspacePackages = [
-  '@zero/wechat-optimizer-core',
-  '@zero/wechat-optimizer',
-  '@zero/wechat-optimizer-inspector',
-  '@zero/wechat-optimizer-bridge',
-  '@zero/wechat-optimizer-mcp',
+  '@kaitow/wechat-optimizer-core',
+  '@kaitow/wechat-optimizer',
+  '@kaitow/wechat-optimizer-inspector',
+  '@kaitow/wechat-optimizer-bridge',
+  '@kaitow/wechat-optimizer-mcp',
 ]
 
 export function parseArguments(argv, booleanFlags = []) {
@@ -91,7 +91,7 @@ export function getPackageBinLinks(appDirectory, packageInfo) {
     return []
 
   const entries = typeof bin === 'string'
-    ? [[packageInfo.manifest.name.split('/').at(-1), bin]]
+    ? [[packageInfo.manifest.name.split('/').slice(-1)[0], bin]]
     : Object.entries(bin)
 
   return entries.map(([name, relativePath]) => {

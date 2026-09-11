@@ -1,4 +1,5 @@
 export * from './artifact-dependency-graph'
+export * from './artifact-relocation'
 export * from './common'
 export * from './config'
 export * from './is'

@@ -1,9 +1,9 @@
-import type { AnalysisPlan, AnalysisProject, ProjectAdapter, ResolvedProjectAdapter } from '@zero/wechat-optimizer-core'
+import type { AnalysisPlan, AnalysisProject, ProjectAdapter, ProjectNodeRuntime, ResolvedProjectAdapter } from '@kaitow/wechat-optimizer-core'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { analyzeWechatArtifacts } from '@zero/wechat-artifact-analyzer'
-import { loadInspectorConfig, readProjectManifest, resolveProjectAdapter } from '@zero/wechat-optimizer-core'
+import { analyzeWechatArtifacts } from '@kaitow/wechat-artifact-analyzer'
+import { loadInspectorConfig, readProjectManifest, resolveProjectAdapter, resolveProjectNodeRuntime } from '@kaitow/wechat-optimizer-core'
 
 const CONFIG_FILENAMES = ['inspector.config.ts', 'inspector.config.mts', 'inspector.config.mjs', 'inspector.config.js'] as const
 
@@ -15,6 +15,7 @@ export interface ProjectInspection {
   candidates: ResolvedProjectAdapter['candidates']
   detectionDiagnostics: readonly unknown[]
   plan?: ReturnType<NonNullable<ResolvedProjectAdapter['adapter']>['createPlan']>
+  nodeRuntime: ProjectNodeRuntime
   config: ReturnType<typeof loadInspectorConfig>
 }
 
@@ -40,7 +41,11 @@ export function inspectProject(options: { root: string, explicitAdapter?: Projec
     throw new Error(`Multiple inspector config files found: ${configFiles.join(', ')}`)
   const manifest = readProjectManifest(root)
   const project: AnalysisProject = { root, manifest, packageManager: manifest.packageManager }
-  const resolved = resolveProjectAdapter({ project, explicitAdapter: options.explicitAdapter, customAdapter: options.customAdapter })
+  const config = loadInspectorConfig({ root })
+  // 配置加载后已经把 ID 解析为实现对象；无配置时才允许继续使用探测结果。
+  const configuredAdapter = [config.config.adapter, config.config.analysis?.adapter]
+    .find((adapter): adapter is ProjectAdapter => Boolean(adapter && typeof adapter === 'object'))
+  const resolved = resolveProjectAdapter({ project, explicitAdapter: options.explicitAdapter ?? configuredAdapter, customAdapter: options.customAdapter })
   return {
     project,
     packageManager: manifest.packageManager,
@@ -49,7 +54,8 @@ export function inspectProject(options: { root: string, explicitAdapter?: Projec
     candidates: resolved.candidates,
     detectionDiagnostics: resolved.diagnostics,
     plan: resolved.adapter?.createPlan(project),
-    config: loadInspectorConfig({ root }),
+    nodeRuntime: resolveProjectNodeRuntime(root),
+    config,
   }
 }
 

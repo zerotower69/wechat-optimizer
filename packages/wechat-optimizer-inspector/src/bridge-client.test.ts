@@ -1,9 +1,9 @@
-import type { BridgeServer } from '@zero/wechat-optimizer-bridge'
+import type { BridgeServer } from '@kaitow/wechat-optimizer-bridge'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { startBridgeServer } from '@zero/wechat-optimizer-bridge'
+import { startBridgeServer } from '@kaitow/wechat-optimizer-bridge'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BridgeClient } from './bridge-client'
 

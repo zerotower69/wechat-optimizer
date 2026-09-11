@@ -2,7 +2,7 @@ import { computed, defineComponent, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAnalysis } from '../state/analysis'
 import { useBridge } from '../state/bridge'
-import { createLoadingViewModel } from './loading-view-model'
+import { createLoadingViewModel, selectAnalysisLogs } from './loading-view-model'
 import { calculatePipelineProgress, interpolateProgressColor } from './pipeline-progress'
 
 export default defineComponent({
@@ -21,6 +21,7 @@ export default defineComponent({
     let currentTaskId = ''
     let motionQuery: MediaQueryList | undefined
     const view = computed(() => createLoadingViewModel(analysis.state.status, analysis.state.task))
+    const visibleLogs = computed(() => selectAnalysisLogs(analysis.state.logs, view.value.showRetry))
     const progressPercent = computed(() => Math.round(displayedProgress.value))
     const progressColor = computed(() => interpolateProgressColor(displayedProgress.value))
     const stopPolling = () => {
@@ -40,7 +41,7 @@ export default defineComponent({
     }
     const updateProgress = (now: number) => {
       const model = view.value
-      const activeStage = model.stages.find(stage => stage.state === 'active' || stage.state === 'failed') ?? model.stages.at(-1)!
+      const activeStage = model.stages.find(stage => stage.state === 'active' || stage.state === 'failed') ?? model.stages[model.stages.length - 1]!
       const taskId = String(analysis.state.task?.taskId ?? '')
       const stageKey = `${taskId}:${activeStage.id}`
       if (stageKey !== progressStageKey) {
@@ -146,8 +147,8 @@ export default defineComponent({
           <article class="card inspect-card">
             <h2>实时日志</h2>
             <div class="analysis-logs">
-              {analysis.state.logs.length
-                ? analysis.state.logs.slice(-8).map((log: any, index) => (
+              {visibleLogs.value.length
+                ? visibleLogs.value.map((log: any, index) => (
                     <div key={`${index}-${log.at}`}>
                       <time>{log.at ? new Date(log.at).toLocaleTimeString() : '—'}</time>
                       <span>{log.message ?? JSON.stringify(log)}</span>

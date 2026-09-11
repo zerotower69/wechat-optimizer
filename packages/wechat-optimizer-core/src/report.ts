@@ -1,3 +1,4 @@
+import type { BuildImpactSnapshot, SourceDependencyGraph, SourceRecommendation, SourceRevision } from './analysis-model'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -116,6 +117,10 @@ export interface CompleteAnalysisReport {
   diagnostics: unknown[]
   measurement: 'official' | 'estimated'
   comparison: PackageSizeComparison
+  sourceGraph?: SourceDependencyGraph
+  sourceRevision?: SourceRevision
+  sourceRecommendations?: readonly SourceRecommendation[]
+  buildImpact?: BuildImpactSnapshot
 }
 
 export interface CompleteAnalysisReportInput {
@@ -129,6 +134,10 @@ export interface CompleteAnalysisReportInput {
   graph: { nodes?: unknown[], links?: unknown[] }
   decisions: unknown[]
   diagnostics: unknown[]
+  sourceGraph?: SourceDependencyGraph
+  sourceRevision?: SourceRevision
+  sourceRecommendations?: readonly SourceRecommendation[]
+  buildImpact?: BuildImpactSnapshot
 }
 
 export function loadOptimizerReports(root = process.cwd()): OptimizerReports {

@@ -2,7 +2,6 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   createDiagnostics,
   createPackageSizeComparison,
@@ -15,7 +14,8 @@ import {
   readProjectManifest,
   sanitizeConfigValue,
   summarizeOptimizerReports,
-} from '@zero/wechat-optimizer-core'
+} from '@kaitow/wechat-optimizer-core'
+import { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 
 function jsonContents(uri: string, value: unknown) {
   return {

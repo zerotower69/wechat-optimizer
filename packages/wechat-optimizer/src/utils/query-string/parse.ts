@@ -39,7 +39,7 @@ export function parse(query: string, options: Options = {}): ParsedQuery {
       continue
     }
 
-    const parameter = options.decode ? pair.replaceAll('+', ' ') : pair
+    const parameter = options.decode ? pair.split('+').join(' ') : pair
 
     let [key, value] = splitOnFirst(parameter, '=')
 

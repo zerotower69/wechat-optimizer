@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { DependencyCompatibilityResponse, PackageVersionsResponse, ProjectDependency } from '@zero/wechat-optimizer-inspector/client'
+import type { DependencyCompatibilityResponse, PackageVersionsResponse, ProjectDependency } from '@kaitow/wechat-optimizer-inspector/client'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import DependencyVersionPicker from './DependencyVersionPicker'

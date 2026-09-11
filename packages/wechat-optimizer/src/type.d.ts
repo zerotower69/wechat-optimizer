@@ -60,6 +60,8 @@ export interface OptimizerOptions {
   mainPackage?: MainPackageOptions
   /** 实验性能力，默认关闭。 */
   experimental?: ExperimentalOptions
+  /** 构建产物目录的可选分包策略，未配置时不搬迁产物目录。 */
+  artifacts?: ArtifactOptions
   /**
    * node_modules 模块的自定义分包策略。
    *
@@ -113,6 +115,20 @@ export interface ExperimentalOptions {
    * 仅对已被策略迁移到分包的包生效，默认关闭。
    */
   readonly copyToSubpackages?: readonly string[]
+}
+
+export interface ArtifactOptions {
+  /** 将输出目录中的静态产物目录整体迁移到指定分包。 */
+  readonly groups?: readonly ArtifactGroup[]
+}
+
+export interface ArtifactGroup {
+  /** 策略标识，用于日志和分包登记。 */
+  readonly id: string
+  /** 相对于微信输出目录的目录，例如 wxcomponents/shop-decoration-sdk。 */
+  readonly paths: readonly string[]
+  /** 目标分包根目录；省略时根据 id 推导。 */
+  readonly subpackage?: string
 }
 
 /** 多个 node_modules 包共享一个逻辑分组和目标分包。 */
@@ -247,7 +263,7 @@ export interface StrategyDecision {
 }
 
 export interface IOptions extends OptimizerOptions {
-  /** 是否启用优化器。省略时，传入旧业务 options 才会保持兼容启用。 */
+  /** 是否启用优化器，默认启用；只有显式传入 false 才会关闭。 */
   enabled?: boolean
   /** 相对于项目根目录的 `inspector.config.*` 路径。 */
   configFile?: string

@@ -2,7 +2,7 @@ import type { BridgeServer } from './server'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { optimizerReportCacheDirectory, writeMcpHeartbeat } from '@zero/wechat-optimizer-core'
+import { optimizerReportCacheDirectory, writeMcpHeartbeat } from '@kaitow/wechat-optimizer-core'
 import { afterEach, expect, it } from 'vitest'
 import { AnalysisManager } from './analysis-orchestrator'
 import { startBridgeServer } from './server'
@@ -190,6 +190,33 @@ it('starts analysis through the default manager and keeps config inspection read
     expect(start.status).toBe(202)
     const mutation = await fetch(`${bridge.url}/api/project/config`, { method: 'POST', headers, body: JSON.stringify({ plan: inspection.plan, revision: inspection.revision }) })
     expect(mutation.status).toBe(403)
+  }
+  finally {
+    await bridge.close()
+  }
+})
+
+it('blocks an NVM-managed analysis when the requested Node version is unavailable', async () => {
+  const root = createFixture()
+  fs.writeFileSync(path.join(root, '.nvmrc'), '99')
+  fs.writeFileSync(path.join(root, 'package-lock.json'), '{}')
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
+    name: 'legacy-uniapp',
+    version: '1.0.0',
+    scripts: { 'build:prod': 'npm run build_prod:mp-weixin', 'build_prod:mp-weixin': 'cross-env UNI_PLATFORM=mp-weixin vue-cli-service uni-build' },
+    dependencies: { '@dcloudio/vue-cli-plugin-uni': '2.0.0', 'webpack': '4.47.0', 'vue': '2.6.14' },
+  }))
+  const bridge = await startBridgeServer({ root, watch: false })
+  try {
+    const token = await authorize(bridge)
+    const headers = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+    const inspectionResponse = await fetch(`${bridge.url}/api/project/inspect`)
+    const inspection = await inspectionResponse.json() as { plan: unknown, revision: string, nodeRuntime: { status: string } }
+    expect(inspection.nodeRuntime.status).toBe('missing-version')
+
+    const start = await fetch(`${bridge.url}/api/analysis/run`, { method: 'POST', headers, body: JSON.stringify({ plan: inspection.plan, revision: inspection.revision }) })
+    expect(start.status).toBe(409)
+    await expect(start.json()).resolves.toMatchObject({ error: 'node-runtime-unavailable' })
   }
   finally {
     await bridge.close()

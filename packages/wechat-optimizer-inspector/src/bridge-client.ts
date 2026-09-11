@@ -1,6 +1,7 @@
-import type { McpHeartbeatState } from '@zero/wechat-optimizer-core'
+import type { FetchLike, McpHeartbeatState } from '@kaitow/wechat-optimizer-core'
+import { nodeFetch } from '@kaitow/wechat-optimizer-core'
 
-export type { McpHeartbeatState } from '@zero/wechat-optimizer-core'
+export type { McpHeartbeatState } from '@kaitow/wechat-optimizer-core'
 
 export type BridgeConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed'
 
@@ -117,7 +118,7 @@ export interface BridgeWebSocketLike {
 export interface BridgeClientOptions {
   baseUrl?: string
   token?: string
-  fetch?: typeof globalThis.fetch
+  fetch?: FetchLike
   reconnectDelays?: readonly number[]
   webSocketFactory?: (url: string) => BridgeWebSocketLike
   onEvent?: (event: BridgeEvent) => void
@@ -134,7 +135,7 @@ export class BridgeClient {
   baseUrl: string
 
   private token?: string
-  private readonly fetcher: typeof globalThis.fetch
+  private readonly fetcher: FetchLike
   private readonly reconnectDelays: readonly number[]
   private readonly webSocketFactory: (url: string) => BridgeWebSocketLike
   private readonly onEvent?: (event: BridgeEvent) => void
@@ -149,7 +150,7 @@ export class BridgeClient {
   constructor(options: BridgeClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? 'http://127.0.0.1:4173').replace(/\/$/, '')
     this.token = options.token
-    this.fetcher = options.fetch ?? ((url, init) => globalThis.fetch(url, init))
+    this.fetcher = options.fetch ?? (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : nodeFetch)
     this.reconnectDelays = options.reconnectDelays ?? DEFAULT_RECONNECT_DELAYS
     this.webSocketFactory = options.webSocketFactory ?? ((url: string) => new WebSocket(url) as unknown as BridgeWebSocketLike)
     this.onEvent = options.onEvent
@@ -236,6 +237,12 @@ export class BridgeClient {
   }
 
   async adapters() { return this.get('/api/adapters', false) as Promise<unknown[]> }
+
+  async nodeRuntime() { return this.get('/api/project/node-runtime', true) as Promise<Record<string, unknown>> }
+
+  async configureNodeRuntime(version: string, install = true) {
+    return this.post('/api/project/node-runtime', { version, install }, true) as Promise<Record<string, unknown>>
+  }
 
   async status() { return this.get('/api/analysis/status', true) as Promise<Record<string, unknown>> }
 

@@ -1,4 +1,4 @@
-import { formatErrorDiagnostic } from '@zero/wechat-optimizer-inspector/client'
+import { formatErrorDiagnostic } from '@kaitow/wechat-optimizer-inspector/client'
 import { defineComponent, ref } from 'vue'
 import { useBridge } from '../state/bridge'
 

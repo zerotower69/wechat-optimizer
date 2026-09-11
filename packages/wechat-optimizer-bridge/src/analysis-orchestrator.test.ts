@@ -1,11 +1,11 @@
-import type { ProjectAdapter } from '@zero/wechat-optimizer-core'
+import type { ProjectAdapter } from '@kaitow/wechat-optimizer-core'
 import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ANALYSIS_STATES, AnalysisOrchestrator, terminateProcessTree, UI_NODE_BY_STATE } from './analysis-orchestrator'
+import { ANALYSIS_STATES, AnalysisOrchestrator, createBuildSandboxEnvironment, terminateProcessTree, UI_NODE_BY_STATE } from './analysis-orchestrator'
 
 const temporaryRoots: string[] = []
 afterEach(() => {
@@ -65,6 +65,7 @@ describe('analysisOrchestrator', () => {
       adapter: adapter(),
       spawn: fakeSpawn as never,
       fingerprint: 'fp-1',
+      mode: 'optimize',
       analyzer: {
         measure: async stage => ({ measurement: 'estimated', totals: { size: stage === 'baseline' ? 10 : 8, fileCount: 1 }, packages: [] }),
         graph: async () => ({ nodes: [{ id: 'n' }], links: [{ source: 'n', target: 'n' }] }),
@@ -79,6 +80,27 @@ describe('analysisOrchestrator', () => {
     expect(UI_NODE_BY_STATE.detect).toBe('inspect')
     expect(UI_NODE_BY_STATE.validate).toBe('inspect')
     expect(new Set(Object.values(UI_NODE_BY_STATE)).size).toBe(7)
+  })
+
+  it('runs only the baseline build in analyze mode', async () => {
+    fixtureRoot = fixture()
+    const spawn = vi.fn(fakeSpawn)
+    const result = await new AnalysisOrchestrator({
+      root: fixtureRoot,
+      adapter: adapter(),
+      mode: 'analyze',
+      spawn: spawn as never,
+      fingerprint: 'fp-analyze',
+      analyzer: {
+        measure: async () => ({ measurement: 'estimated', totals: { size: 10, fileCount: 1 }, packages: [] }),
+        graph: async () => ({ nodes: [{ id: 'n' }], links: [] }),
+      },
+    }).start()
+
+    expect(result.status).toBe('succeeded')
+    expect(spawn).toHaveBeenCalledTimes(1)
+    expect(result.states).not.toContain('build:optimized')
+    expect(result.report).toMatchObject({ mode: 'analyze', measurement: 'preview', sourceRecommendations: [] })
   })
 
   it('returns the existing task id for concurrent runs of one project', async () => {
@@ -148,6 +170,50 @@ describe('analysisOrchestrator', () => {
 
     expect(result).toMatchObject({ status: 'failed', error: { code: 'failed' } })
     expect(result.error?.message).toMatch(/inside the project root/i)
+  })
+
+  it('fails the build stage when a WeChat build exits zero without app.json', async () => {
+    fixtureRoot = fixture()
+    const wechatAdapter: ProjectAdapter = {
+      ...adapter(),
+      createPlan: () => ({
+        ...adapter().createPlan({} as never),
+        metadata: { platform: 'mp-weixin' },
+      }),
+    }
+
+    const result = await new AnalysisOrchestrator({
+      root: fixtureRoot,
+      adapter: wechatAdapter,
+      spawn: fakeSpawn as never,
+      fingerprint: 'fp-empty-output',
+      analyzer: { measure: async () => ({}), graph: async () => ({}) },
+    }).start()
+
+    expect(result).toMatchObject({ status: 'failed', error: { code: 'build-output-missing' } })
+    expect(result.states).toContain('build:baseline')
+    expect(result.states).not.toContain('measure:baseline')
+  })
+
+  it('isolates build temp/cache paths and drops unrelated host secrets', () => {
+    fixtureRoot = fixture()
+    const sandboxDirectory = path.join(fixtureRoot, 'sandbox')
+
+    const environment = createBuildSandboxEnvironment({
+      root: fixtureRoot,
+      sandboxDirectory,
+      baseEnvironment: { PATH: '/usr/bin', HOME: '/tmp/home', SECRET_TOKEN: 'do-not-inherit' },
+      environment: { WECHAT_OPTIMIZER_MODE: 'analyze' },
+    })
+
+    expect(environment).toMatchObject({
+      PATH: '/usr/bin',
+      HOME: '/tmp/home',
+      WECHAT_OPTIMIZER_MODE: 'analyze',
+      WECHAT_INSPECTOR_SANDBOX: '1',
+      TMPDIR: path.join(sandboxDirectory, 'tmp'),
+    })
+    expect(environment).not.toHaveProperty('SECRET_TOKEN')
   })
 
   it('redacts secrets from build logs', async () => {

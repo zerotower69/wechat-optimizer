@@ -10,7 +10,7 @@ import type {
   VisualizationNode,
   VisualizationStage,
   WechatSizeAnalysis,
-} from '@zero/wechat-optimizer-core'
+} from '@kaitow/wechat-optimizer-core'
 import type { ModuleIndex } from './module-index'
 import {
   createPackageSizeComparison,
@@ -19,7 +19,7 @@ import {
   loadOptimizerReports,
   optimizerReportFilenames,
   summarizeOptimizerReports,
-} from '@zero/wechat-optimizer-core'
+} from '@kaitow/wechat-optimizer-core'
 import { createModuleIndex } from './module-index'
 
 export {

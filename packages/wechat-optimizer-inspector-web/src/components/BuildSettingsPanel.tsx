@@ -8,6 +8,16 @@ interface StageForm {
   outputDirectory: string
 }
 
+interface NodeRuntimeForm {
+  requestedVersion?: string
+  resolvedVersion?: string
+  source?: string
+  nvmDirectory?: string
+  nvmInstalled?: boolean
+  installedVersions?: string[]
+  status?: 'ready' | 'missing-nvm' | 'missing-version'
+}
+
 const emptyStage = (): StageForm => ({ executable: '', args: '', outputDirectory: '' })
 
 export default defineComponent({
@@ -28,10 +38,16 @@ export default defineComponent({
     const loaded = ref(false)
     const error = ref('')
     const saved = ref(false)
+    const nodeRuntime = ref<NodeRuntimeForm>({})
+    const nodeVersion = ref('')
+    const nodeBusy = ref(false)
+    const nodeMessage = ref('')
 
     const readSettings = async () => {
       try {
         const [inspection, config] = await Promise.all([bridge.inspectProject(), bridge.configSnapshot()])
+        nodeRuntime.value = (inspection.nodeRuntime ?? {}) as NodeRuntimeForm
+        nodeVersion.value = nodeRuntime.value.requestedVersion ?? nodeRuntime.value.resolvedVersion ?? ''
         const plan = inspection.plan as { stages?: Array<{ command?: { executable?: string, args?: string[] }, outputDirectory?: string }> } | undefined
         const stages = plan?.stages ?? []
         const readStage = (stage: Ref<StageForm>, value: typeof stages[number] | undefined) => {
@@ -70,6 +86,24 @@ export default defineComponent({
       saved.value = true
     }
 
+    const prepareNode = async () => {
+      nodeBusy.value = true
+      nodeMessage.value = ''
+      error.value = ''
+      try {
+        const runtime = await bridge.ensureApp().client.configureNodeRuntime(nodeVersion.value, true) as NodeRuntimeForm
+        nodeRuntime.value = runtime
+        nodeVersion.value = runtime.requestedVersion ?? runtime.resolvedVersion ?? nodeVersion.value
+        nodeMessage.value = `Node ${runtime.resolvedVersion ?? nodeVersion.value} 已就绪，并写入 .nvmrc。`
+      }
+      catch (runtimeError) {
+        error.value = runtimeError instanceof Error ? runtimeError.message : 'Node 运行时准备失败。'
+      }
+      finally {
+        nodeBusy.value = false
+      }
+    }
+
     onMounted(() => {
       void readSettings()
     })
@@ -92,6 +126,46 @@ export default defineComponent({
               </span>
               <small>{reasons.value.join(' · ') || '无候选依据'}</small>
             </div>
+            <fieldset class="node-runtime-settings">
+              <legend>Node 运行时（NVM）</legend>
+              <div class="node-runtime-summary">
+                <span class={`status-chip ${nodeRuntime.value.status === 'ready' ? 'fresh' : 'failed'}`}>
+                  {nodeRuntime.value.status === 'ready' ? '可用' : nodeRuntime.value.status === 'missing-nvm' ? '未安装 NVM' : '缺少版本'}
+                </span>
+                <span>
+                  NVM：
+                  {nodeRuntime.value.nvmInstalled ? nodeRuntime.value.nvmDirectory : '未检测到'}
+                </span>
+                <span>
+                  来源：
+                  {nodeRuntime.value.source ?? '自动识别'}
+                </span>
+                <span>
+                  当前：
+                  {nodeRuntime.value.resolvedVersion ?? '—'}
+                </span>
+              </div>
+              <label>
+                构建 Node 版本
+                <input
+                  list="installed-node-versions"
+                  value={nodeVersion.value}
+                  placeholder="例如 14 或 14.21.3"
+                  onInput={(event) => { nodeVersion.value = (event.target as HTMLInputElement).value }}
+                />
+                <datalist id="installed-node-versions">
+                  {(nodeRuntime.value.installedVersions ?? []).map(version => <option value={version} key={version} />)}
+                </datalist>
+              </label>
+              <small class="field-source">自动读取 .nvmrc、.node-version、package.json engines.node；缺少版本时通过 NVM 下载。</small>
+              {nodeRuntime.value.status === 'missing-nvm' && <div class="alert warning">未检测到 NVM。首页会阻止构建分析，请先安装 NVM 后重新检测。</div>}
+              <div class="settings-actions">
+                <button class="btn" disabled={nodeBusy.value || !nodeVersion.value.trim() || !nodeRuntime.value.nvmInstalled} onClick={() => void prepareNode()}>
+                  {nodeBusy.value ? '准备 Node…' : '安装并使用此版本'}
+                </button>
+                {nodeMessage.value && <span class="muted">{nodeMessage.value}</span>}
+              </div>
+            </fieldset>
             <div class="settings-grid">
               {([['baseline', baseline, 'baseline'], ['optimized', optimized, 'optimized']] as const).map(([label, stage, key]) => (
                 <fieldset key={key}>

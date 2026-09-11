@@ -44,7 +44,7 @@ async function run() {
     console.log(`  MCP endpoint:    ${bridge.mcp.url}`)
   }
   else {
-    console.log('  Inspector UI:    未构建（运行 pnpm --filter @zero/wechat-optimizer-inspector-web build 后可用）')
+    console.log('  Inspector UI:    未构建（运行 pnpm --filter @kaitow/wechat-optimizer-inspector-web build 后可用）')
   }
   console.log(`  Project root:    ${projectRoot}`)
   console.log(`  Package install: ${process.argv.includes('--allow-package-install') ? 'enabled' : 'disabled (use --allow-package-install)'}`)

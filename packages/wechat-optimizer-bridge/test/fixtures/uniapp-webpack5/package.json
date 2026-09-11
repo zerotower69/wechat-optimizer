@@ -1,0 +1,15 @@
+{
+  "name": "fixture-uniapp-webpack5",
+  "version": "1.0.0",
+  "scripts": {
+    "build:mp-weixin": "cross-env NODE_ENV=production UNI_PLATFORM=mp-weixin vue-cli-service uni-build"
+  },
+  "dependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@dcloudio/vue-cli-plugin-uni": "^3.0.0",
+    "@dcloudio/webpack-uni-mp-loader": "^3.0.0",
+    "webpack": "^5.102.1"
+  }
+}

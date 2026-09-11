@@ -106,7 +106,7 @@ export function readSourceFile(options: ReadSourceFileOptions): SourceFileConten
     throw new SourceAccessError('FILE_TOO_LARGE', `Requested source file exceeds ${maxFileSize} bytes.`, 413)
   }
   const lines = fs.readFileSync(filename, 'utf8').split(/\r?\n/)
-  const lineCount = lines.at(-1) === '' ? lines.length - 1 : lines.length
+  const lineCount = lines[lines.length - 1] === '' ? lines.length - 1 : lines.length
   const startLine = normalizeLine(options.startLine, 1, lineCount)
   const endLine = normalizeLine(options.endLine, lineCount, lineCount)
   const selectedRange = options.startLine || options.endLine
@@ -179,7 +179,7 @@ function resolvePackageInfo(root: string, relativePath: string): SourcePackageIn
   const packageJson = path.join('node_modules', packageName, 'package.json')
   try {
     const value = JSON.parse(fs.readFileSync(path.join(root, packageJson), 'utf8')) as Record<string, unknown>
-    return { name: typeof value.name === 'string' ? value.name : packageName, version: typeof value.version === 'string' ? value.version : undefined, packageJson: packageJson.replaceAll(path.sep, '/') }
+    return { name: typeof value.name === 'string' ? value.name : packageName, version: typeof value.version === 'string' ? value.version : undefined, packageJson: packageJson.split(path.sep).join('/') }
   }
   catch {
     return { name: packageName }
@@ -194,7 +194,7 @@ function isInsideRoot(root: string, candidate: string): boolean {
 function isAllowedPath(relativePath: string, allowRead: readonly string[] | undefined): boolean {
   const patterns = allowRead?.length ? allowRead : ['**/*']
   return patterns.some((pattern) => {
-    const normalized = pattern.replaceAll('\\', '/').replace(/^\.\//, '')
+    const normalized = pattern.split('\\').join('/').replace(/^\.\//, '')
     if (normalized === '**/*' || normalized === '*')
       return true
     if (normalized.endsWith('/**'))
@@ -219,7 +219,7 @@ function normalizeLine(value: number | undefined, fallback: number, maximum: num
 function toRelativePath(root: string, filename: string): string {
   const resolvedRoot = path.resolve(root)
   const canonicalRoot = fs.existsSync(resolvedRoot) ? fs.realpathSync(resolvedRoot) : resolvedRoot
-  return path.relative(canonicalRoot, filename).replaceAll(path.sep, '/')
+  return path.relative(canonicalRoot, filename).split(path.sep).join('/')
 }
 
 function escapeRegExp(value: string): string {

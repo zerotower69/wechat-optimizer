@@ -1,0 +1,16 @@
+{
+  "name": "fixture-uniapp-webpack",
+  "version": "1.0.0",
+  "scripts": {
+    "build:prod": "npm run prepare && npm run build_prod:mp-weixin",
+    "build_prod:mp-weixin": "cross-env NODE_ENV=production UNI_PLATFORM=mp-weixin vue-cli-service uni-build --mode prod"
+  },
+  "dependencies": {
+    "vue": "^2.6.11"
+  },
+  "devDependencies": {
+    "@dcloudio/vue-cli-plugin-uni": "^2.0.0",
+    "@dcloudio/webpack-uni-mp-loader": "^2.0.0",
+    "webpack": "4.46.0"
+  }
+}

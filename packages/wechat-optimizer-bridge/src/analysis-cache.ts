@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { optimizerReportCacheDirectory } from '@zero/wechat-optimizer-core'
+import { optimizerReportCacheDirectory } from '@kaitow/wechat-optimizer-core'
 
 export type AnalysisCacheStatus = 'fresh' | 'stale' | 'unknown' | 'missing'
 

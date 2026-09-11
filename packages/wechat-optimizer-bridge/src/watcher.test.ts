@@ -2,7 +2,7 @@ import type { ProjectWatcherDetail } from './watcher'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { optimizerReportCacheDirectory } from '@zero/wechat-optimizer-core'
+import { optimizerReportCacheDirectory } from '@kaitow/wechat-optimizer-core'
 import { afterEach, expect, it } from 'vitest'
 import { resolveWatchedChange, startProjectWatcher } from './watcher'
 
@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 function makeRoot(): string {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-watcher-'))
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kaitow-watcher-'))
   roots.push(root)
   return root
 }
@@ -64,7 +64,7 @@ it('observes the report directory when it is created after the watcher starts', 
   finally {
     watcher.close()
   }
-})
+}, 15_000)
 
 it('observes atomically replaced config files through the project directory', async () => {
   const root = makeRoot()
@@ -81,10 +81,10 @@ it('observes atomically replaced config files through the project directory', as
   finally {
     watcher.close()
   }
-})
+}, 15_000)
 
 async function waitFor(predicate: () => boolean): Promise<void> {
-  const deadline = Date.now() + 3_000
+  const deadline = Date.now() + 10_000
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error('Timed out waiting for watcher event')

@@ -1,4 +1,4 @@
-import type { DependencyCompatibilityResponse, DependencySection, PackageVersionsResponse, ProjectDependenciesResponse, ProjectDependency } from '@zero/wechat-optimizer-inspector/client'
+import type { DependencyCompatibilityResponse, DependencySection, PackageVersionsResponse, ProjectDependenciesResponse, ProjectDependency } from '@kaitow/wechat-optimizer-inspector/client'
 import { Boxes, FileJson, Globe2, PackageCheck, RadioTower, RefreshCw, Search, ShieldAlert, SquareTerminal } from '@lucide/vue'
 import { computed, defineComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import DependencyVersionPicker from '../components/DependencyVersionPicker'

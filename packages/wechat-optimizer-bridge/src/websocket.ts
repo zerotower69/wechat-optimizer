@@ -6,7 +6,7 @@ import type { AuthorizationManager } from './auth'
 import type { EditorSpawn } from './editor'
 import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { readSourceFile, resolveSourceLocation, SourceAccessError } from '@zero/wechat-optimizer-core'
+import { readSourceFile, resolveSourceLocation, SourceAccessError } from '@kaitow/wechat-optimizer-core'
 import { EditorOpenError, openInEditor } from './editor'
 
 export interface HeartbeatOptions { interval?: number, timeout?: number }
@@ -331,5 +331,5 @@ function takeFrame(buffer: Buffer): ParsedFrame | undefined {
 }
 
 function isAllowedOrigin(origin: string, patterns: readonly string[]) {
-  return patterns.some(pattern => new RegExp(`^${pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').replaceAll('*', '.*')}$`).test(origin))
+  return patterns.some(pattern => new RegExp(`^${pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').split('*').join('.*')}$`).test(origin))
 }

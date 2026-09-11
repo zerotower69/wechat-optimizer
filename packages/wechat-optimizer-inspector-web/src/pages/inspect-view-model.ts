@@ -10,6 +10,13 @@ interface InspectionViewModel {
   outputDirectory?: string
 }
 
+export interface NodeRuntimeView {
+  blocked: boolean
+  status: string
+  version: string
+  message?: string
+}
+
 export interface ArtifactPreviewPackageView {
   root: string
   size: string
@@ -43,6 +50,28 @@ export function createInspectionViewModel(inspection: Record<string, any>): Insp
     configPath: firstString(inspection.configPath),
     outputDirectory: firstString(...outputDirectories, inspection.outputDirectory),
   }
+}
+
+export function createNodeRuntimeView(runtime: Record<string, any> | undefined): NodeRuntimeView {
+  const status = firstString(runtime?.status) ?? 'unknown'
+  const version = firstString(runtime?.resolvedVersion, runtime?.requestedVersion) ?? '—'
+  if (status === 'missing-nvm') {
+    return {
+      blocked: true,
+      status,
+      version,
+      message: `未检测到 NVM，无法使用 Node ${version} 构建。请前往构建配置安装 NVM 后重新检测。`,
+    }
+  }
+  if (status === 'missing-version') {
+    return {
+      blocked: true,
+      status,
+      version,
+      message: `Node ${version} 尚未安装。请前往构建配置，通过 NVM 安装后再分析。`,
+    }
+  }
+  return { blocked: false, status, version }
 }
 
 export function createArtifactPreviewView(preview: Record<string, any> | undefined): ArtifactPreviewView {

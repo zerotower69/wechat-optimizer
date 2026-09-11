@@ -1,5 +1,5 @@
-import type { SourceModalState } from '@zero/wechat-optimizer-inspector/client'
-import { openInLocalEditor, openSourceModal } from '@zero/wechat-optimizer-inspector/client'
+import type { SourceModalState } from '@kaitow/wechat-optimizer-inspector/client'
+import { openInLocalEditor, openSourceModal } from '@kaitow/wechat-optimizer-inspector/client'
 import { reactive } from 'vue'
 import { useBridge } from './bridge'
 

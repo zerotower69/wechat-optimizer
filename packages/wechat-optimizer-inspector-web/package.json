@@ -1,8 +1,8 @@
 {
-  "name": "@zero/wechat-optimizer-inspector-web",
+  "name": "@kaitow/wechat-optimizer-inspector-web",
   "type": "module",
-  "version": "1.0.0",
-  "description": "Vue 3 + vue-router + TSX online Inspector UI for @zero/wechat-optimizer-bridge",
+  "version": "1.0.0-alpha.2",
+  "description": "Vue 3 + vue-router + TSX online Inspector UI for @kaitow/wechat-optimizer-bridge",
   "author": {
     "name": "zerotower",
     "email": "zerotower@163.com"
@@ -22,15 +22,19 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm run build && pnpm run test"
   },
   "dependencies": {
     "@lucide/vue": "^1.31.0",
-    "@zero/wechat-optimizer-inspector": "workspace:*",
+    "@kaitow/wechat-optimizer-inspector": "1.0.0-alpha.2",
     "echarts": "^6.1.0",
     "highlight.js": "^11.11.1",
     "vis-data": "^8.0.5",

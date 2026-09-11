@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { mcpHeartbeatPath } from '@zero/wechat-optimizer-core'
+import { mcpHeartbeatPath } from '@kaitow/wechat-optimizer-core'
 import { afterEach, expect, it, vi } from 'vitest'
 import { startMcpHeartbeat } from './heartbeat'
 

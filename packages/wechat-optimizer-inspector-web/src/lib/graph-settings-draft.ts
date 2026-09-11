@@ -10,9 +10,18 @@ export interface SettingsDraft {
   draft: GraphPreferences
 }
 
+/** 图谱配置只包含一层嵌套对象，显式复制可兼容不支持 structuredClone 的运行环境。 */
+export function cloneGraphPreferences(value: GraphPreferences): GraphPreferences {
+  return {
+    ...value,
+    animation: { ...value.animation },
+    palette: { ...value.palette },
+  }
+}
+
 export function createSettingsDraft(prefs: GraphPreferences): SettingsDraft {
   const raw = toRaw(prefs)
-  return { base: structuredClone(raw), draft: structuredClone(raw) }
+  return { base: cloneGraphPreferences(raw), draft: cloneGraphPreferences(raw) }
 }
 
 export function isDraftDirty(settings: SettingsDraft): boolean {
@@ -21,7 +30,7 @@ export function isDraftDirty(settings: SettingsDraft): boolean {
 
 export function restoreTabDefaults(settings: SettingsDraft, tab: SettingsTab): SettingsDraft {
   const defaults = defaultGraphPreferences()
-  const draft = structuredClone(toRaw(settings.draft))
+  const draft = cloneGraphPreferences(toRaw(settings.draft))
   if (tab === 'graph') {
     draft.maxVisibleNodes = defaults.maxVisibleNodes
     draft.labelVisibility = defaults.labelVisibility
@@ -39,7 +48,7 @@ export function restoreAllDefaults(settings: SettingsDraft): SettingsDraft {
 }
 
 export function commitDraft(settings: SettingsDraft): GraphPreferences {
-  const draft = structuredClone(toRaw(settings.draft))
+  const draft = cloneGraphPreferences(toRaw(settings.draft))
   draft.maxVisibleNodes = clampMaxVisibleNodes(draft.maxVisibleNodes)
   return draft
 }

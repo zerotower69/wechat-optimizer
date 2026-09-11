@@ -1,7 +1,7 @@
 {
-  "name": "@zero/wechat-optimizer",
+  "name": "@kaitow/wechat-optimizer",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.0.0-alpha.2",
   "packageManager": "pnpm@10.32.1+sha512.a706938f0e89ac1456b6563eab4edf1d1faf3368d1191fc5c59790e96dc918e4456ab2e67d613de1043d2e8c81f87303e6b40d4ffeca9df15ef1ad567348f2be",
   "description": "uni-app 分包优化插件化实现",
   "author": {
@@ -23,6 +23,7 @@
   "sideEffects": false,
   "exports": {
     ".": {
+      "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
@@ -30,9 +31,9 @@
       "types": "./client.d.ts"
     }
   },
-  "main": "dist/index.cjs",
-  "module": "dist/index.mjs",
-  "types": "dist/index.d.mts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "files": [
     "LICENSE",
     "client.d.ts",
@@ -42,12 +43,15 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
+  "engines": {
+    "node": ">=14.18.0"
+  },
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown --format esm,cjs --dts --target es2019",
     "dev": "tsdown --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepublishOnly": "npm run build",
+    "prepublishOnly": "pnpm run build && pnpm run test",
     "prepare": "npm run build"
   },
   "peerDependencies": {
@@ -56,7 +60,7 @@
     "vue": "^3.0.0"
   },
   "dependencies": {
-    "@zero/wechat-optimizer-core": "workspace:*",
+    "@kaitow/wechat-optimizer-core": "1.0.0-alpha.2",
     "ast-kit": "^2.2.0",
     "chalk": "4.1.2",
     "magic-string": "^0.30.21"

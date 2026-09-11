@@ -57,6 +57,21 @@ function collectFiles(dir: string, extensions?: ReadonlySet<string>): string[] {
   return files
 }
 
+/** 使用 Node 14 可用的文件 API 递归复制目录，避免依赖 Node 16 才提供的 fs.cpSync。 */
+function copyDirectory(sourceDir: string, targetDir: string): void {
+  fs.mkdirSync(targetDir, { recursive: true })
+  for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+    const sourcePath = path.join(sourceDir, entry.name)
+    const targetPath = path.join(targetDir, entry.name)
+    if (entry.isDirectory()) {
+      copyDirectory(sourcePath, targetPath)
+    }
+    else {
+      fs.copyFileSync(sourcePath, targetPath)
+    }
+  }
+}
+
 function normalizePackageName(packageName: string) {
   const segments = packageName.split('/').filter(Boolean)
   if (!segments.length || segments.some(segment => segment === '.' || segment === '..')) {
@@ -131,10 +146,11 @@ function resolveRelocatedTarget(
 function rewritePackageReferences(filePath: string, packageName: string, targetPath: string) {
   const content = fs.readFileSync(filePath, 'utf8')
   const marker = `node-modules/${packageName}`
-  const pattern = new RegExp(`((?:\\.\\.?/)*)${escapeRegExp(marker)}((?:/[^"'\\s)]*)?)`, 'g')
-  const updated = content.replace(pattern, (match, _prefix, suffix = '') => {
+  const pattern = new RegExp(`(["'])(?:/|(?:\\.\\.?/)*)${escapeRegExp(marker)}((?:/[^"'\\s)]*)?)\\1`, 'g')
+  const updated = content.replace(pattern, (_match, quote, suffix = '') => {
     const target = path.join(targetPath, suffix.replace(/^\//, ''))
-    return ensureRelativePath(path.relative(path.dirname(filePath), target))
+    const request = ensureRelativePath(path.relative(path.dirname(filePath), target))
+    return `${quote}${request}${quote}`
   })
 
   if (updated !== content) {
@@ -272,7 +288,7 @@ export function relocateNodeModulesPackages(options: NodeModulesRelocationOption
     for (const subpackage of plan.subpackages) {
       const targetPath = targetPackagePath(distDir, subpackage, plan.packageName)
       fs.mkdirSync(path.dirname(targetPath), { recursive: true })
-      fs.cpSync(sourcePath, targetPath, { recursive: true })
+      copyDirectory(sourcePath, targetPath)
       moves.push({ packageName: plan.packageName, subpackage, sourcePath, targetPath })
       const targetPackages = targetPackagesBySubpackage.get(subpackage) ?? new Map<string, string>()
       targetPackages.set(plan.packageName, targetPath)

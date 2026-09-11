@@ -1,4 +1,4 @@
-import type { McpHeartbeatState } from '@zero/wechat-optimizer-core'
+import type { McpHeartbeatState } from '@kaitow/wechat-optimizer-core'
 import { afterEach, expect, it, vi } from 'vitest'
 import { startMcpHeartbeatMonitor } from './mcp-heartbeat-monitor'
 

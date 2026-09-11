@@ -1,12 +1,14 @@
-import type { AnalysisPlan, BuildStageId, ProjectAdapter } from '@zero/wechat-optimizer-core'
+import type { AnalysisMode, AnalysisPlan, BuildStageId, ProjectAdapter } from '@kaitow/wechat-optimizer-core'
 import type { Buffer } from 'node:buffer'
 import type { ChildProcess } from 'node:child_process'
 import { execFileSync, spawn as nodeSpawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
-import { assertValidAnalysisPlan, mergeAnalysisReport } from '@zero/wechat-optimizer-core'
+import { assertValidAnalysisPlan, mergeAnalysisReport } from '@kaitow/wechat-optimizer-core'
 import { AnalysisCache } from './analysis-cache'
 import { inspectProject } from './project-inspection'
 
@@ -36,11 +38,13 @@ export interface AnalysisOrchestratorOptions {
   analyzer: AnalysisAnalyzer
   cache?: AnalysisCache
   timeoutMs?: number
+  mode?: AnalysisMode
   spawn?: typeof nodeSpawn
   onEvent?: (event: AnalysisEvent) => void
 }
 
 const activeTasks = new Map<string, AnalysisOrchestrator>()
+const DEFAULT_BUILD_TIMEOUT_MS = 10 * 60_000
 
 export class AnalysisOrchestrator extends EventEmitter {
   readonly taskId = randomUUID()
@@ -72,26 +76,49 @@ export class AnalysisOrchestrator extends EventEmitter {
       const inspection = await this.runState('detect', () => inspectProject({ root, explicitAdapter: this.options.adapter, customAdapter: this.options.customAdapter }))
       const plan = await this.runState('validate', () => assertValidAnalysisPlan(inspection.plan))
       const before = await this.runStage('baseline', plan)
-      const after = await this.runStage('optimized', plan)
+      const after = this.options.mode === 'analyze' ? undefined : await this.runStage('optimized', plan)
       const graph = await this.runState('merge:graph', () => this.options.analyzer.graph(root))
       const diagnostics = [...(inspection.detectionDiagnostics ?? []), ...(graph.diagnostics ?? [])]
-      const linkedNodes = graph.links?.length ?? 0
+      const linkedNodeIds = new Set((graph.links ?? []).flatMap((link) => {
+        if (!link || typeof link !== 'object')
+          return []
+        const record = link as Record<string, unknown>
+        return [record.source, record.target].filter((id): id is string => typeof id === 'string')
+      }))
+      const linkedNodes = linkedNodeIds.size
       const totalNodes = graph.nodes?.length ?? 0
       if (totalNodes > 0 && linkedNodes < totalNodes)
         diagnostics.push({ kind: 'graph-coverage', level: 'warning', message: `Dependency graph coverage is ${linkedNodes}/${totalNodes}.` })
-      const report = mergeAnalysisReport({
+      const reportBase = {
+        generatedAt: new Date().toISOString(),
         projectDir: root,
         adapter: { id: inspection.adapter?.id, version: inspection.adapter?.version, source: inspection.adapterSource },
         buildEnvironment: { node: process.version },
         fingerprint: { value: this.options.fingerprint },
         effectiveConfig: { source: inspection.config.source ?? 'default', files: Object.keys(inspection.config.config) },
-        before,
-        after,
-        graph: { nodes: graph.nodes, links: graph.links },
+        graph: { nodes: graph.nodes ?? [], links: graph.links ?? [], coverage: { linkedNodes, totalNodes, ratio: totalNodes > 0 ? linkedNodes / totalNodes : 1 } },
         decisions: [],
         diagnostics,
-      })
-      await this.runState('publish', () => this.cache.publish({ taskId: this.taskId, fingerprint: this.options.fingerprint, report, files: { 'analysis-manifest.json': { taskId: this.taskId, fingerprint: this.options.fingerprint }, 'wechat-size.before.json': before, 'wechat-size.after.json': after, 'dependency-graph.before.json': graph, 'dependency-graph.after.json': graph, 'strategy-decisions.json': [] } }))
+      }
+      const files: Record<string, unknown> = {
+        'analysis-manifest.json': { taskId: this.taskId, fingerprint: this.options.fingerprint },
+        'wechat-size.before.json': before,
+        'dependency-graph.before.json': graph,
+        'strategy-decisions.json': [],
+      }
+      const report = this.options.mode === 'analyze'
+        ? { schemaVersion: 2, mode: 'analyze', measurement: 'preview', ...reportBase, before, sourceRecommendations: [] }
+        : mergeAnalysisReport({
+            ...reportBase,
+            before,
+            after: after!,
+            graph: { nodes: reportBase.graph.nodes, links: reportBase.graph.links },
+          })
+      if (after) {
+        files['wechat-size.after.json'] = after
+        files['dependency-graph.after.json'] = { nodes: reportBase.graph.nodes, links: reportBase.graph.links }
+      }
+      await this.runState('publish', () => this.cache.publish({ taskId: this.taskId, fingerprint: this.options.fingerprint, report, files }))
       this.emitEvent({ type: 'status', taskId: this.taskId, status: 'succeeded' })
       return { taskId: this.taskId, status: 'succeeded', states: this.visited, report }
     }
@@ -122,11 +149,47 @@ export class AnalysisOrchestrator extends EventEmitter {
     const build = plan.stages.find(item => item.id === stage)
     if (!build)
       throw new Error(`Missing ${stage} build stage.`)
-    await this.runState(buildState, () => this.runBuild(build.command.executable, build.command.args, build.outputDirectory, build.environment))
+    await this.runState(buildState, async () => {
+      const sandboxDirectory = fs.mkdtempSync(path.join(os.tmpdir(), `wechat-inspector-${stage}-`))
+      try {
+        const environment = createBuildSandboxEnvironment({ root: this.options.root, sandboxDirectory, environment: build.environment })
+        this.verifyConfiguredNode(plan, build.command.executable, environment)
+        await this.runBuild(build.command.executable, build.command.args, build.outputDirectory, environment)
+        this.validateBuildOutput(plan, build.outputDirectory)
+      }
+      finally {
+        fs.rmSync(sandboxDirectory, { recursive: true, force: true })
+      }
+    })
     return this.runState(measureState, async () => {
       const measurement = await this.options.analyzer.measure(stage, build.outputDirectory)
       return { ...measurement, stage: stage === 'baseline' ? 'before' as const : 'after' as const }
     })
+  }
+
+  private validateBuildOutput(plan: AnalysisPlan, outputDirectory: string): void {
+    const platform = plan.metadata?.platform
+    if (platform !== 'mp-weixin' && platform !== 'weapp')
+      return
+    const output = path.resolve(this.options.root, outputDirectory)
+    if (!fs.existsSync(path.join(output, 'app.json')))
+      throw new AnalysisFailure('build-output-missing', `Build completed without a WeChat app.json artifact: ${output}`)
+  }
+
+  private verifyConfiguredNode(plan: AnalysisPlan, executable: string, environment: Readonly<Record<string, string>>): void {
+    if (plan.metadata?.nodeRuntimeManager !== 'nvm')
+      return
+    const expectedVersion = typeof plan.metadata.nodeVersion === 'string' ? plan.metadata.nodeVersion : undefined
+    const executableDirectory = path.isAbsolute(executable)
+      ? path.dirname(executable)
+      : firstPathDirectory(environment)
+    const nodeExecutable = executableDirectory ? path.join(executableDirectory, process.platform === 'win32' ? 'node.exe' : 'node') : undefined
+    if (!nodeExecutable || !fs.existsSync(nodeExecutable))
+      throw new AnalysisFailure('node-runtime-missing', 'Configured NVM Node executable was not found in the build sandbox.')
+    const actualVersion = execFileSync(nodeExecutable, ['--version'], { env: environment, encoding: 'utf8' }).trim().replace(/^v/, '')
+    if (expectedVersion && actualVersion !== expectedVersion)
+      throw new AnalysisFailure('node-runtime-mismatch', `Configured Node ${expectedVersion} was requested, but sandbox resolved ${actualVersion}.`)
+    this.emitEvent({ type: 'log', taskId: this.taskId, level: 'info', message: `Sandbox Node v${actualVersion} · ${nodeExecutable}` })
   }
 
   private runBuild(executable: string, args: readonly string[], outputDirectory: string, environment?: Readonly<Record<string, string>>): Promise<void> {
@@ -136,7 +199,7 @@ export class AnalysisOrchestrator extends EventEmitter {
       return Promise.reject(new Error('Build output directory must be inside the project root.'))
     return new Promise((resolve, reject) => {
       const spawn = this.options.spawn ?? nodeSpawn
-      const child = spawn(executable, [...args], { cwd: root, env: { ...process.env, ...environment }, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
+      const child = spawn(executable, [...args], { cwd: root, env: environment, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
       this.child = child
       let settled = false
       let timer: NodeJS.Timeout
@@ -153,8 +216,8 @@ export class AnalysisOrchestrator extends EventEmitter {
       timer = setTimeout(() => {
         if (this.child)
           terminateProcessTree(this.child)
-        finish(new AnalysisFailure('timeout', `Build timed out after ${this.options.timeoutMs ?? 120_000}ms.`))
-      }, this.options.timeoutMs ?? 120_000)
+        finish(new AnalysisFailure('timeout', `Build timed out after ${this.options.timeoutMs ?? DEFAULT_BUILD_TIMEOUT_MS}ms.`))
+      }, this.options.timeoutMs ?? DEFAULT_BUILD_TIMEOUT_MS)
       child.stdout?.on('data', (data: Buffer) => {
         this.emitEvent({ type: 'log', taskId: this.taskId, level: 'info', message: redact(data.toString()) })
       })
@@ -184,6 +247,41 @@ export class AnalysisOrchestrator extends EventEmitter {
     this.emit(event.type, event)
     this.options.onEvent?.(event)
   }
+}
+
+export function createBuildSandboxEnvironment(options: {
+  root: string
+  sandboxDirectory: string
+  environment?: Readonly<Record<string, string>>
+  baseEnvironment?: Readonly<Record<string, string | undefined>>
+}): Readonly<Record<string, string>> {
+  const baseEnvironment = options.baseEnvironment ?? process.env
+  const inherited = Object.fromEntries(Object.entries(baseEnvironment).filter(([key, value]) => value !== undefined && isSandboxEnvironmentKey(key))) as Record<string, string>
+  const cacheDirectory = path.join(options.sandboxDirectory, 'cache')
+  const temporaryDirectory = path.join(options.sandboxDirectory, 'tmp')
+  fs.mkdirSync(cacheDirectory, { recursive: true })
+  fs.mkdirSync(temporaryDirectory, { recursive: true })
+  return {
+    ...inherited,
+    ...(options.environment ?? {}),
+    PWD: path.resolve(options.root),
+    INIT_CWD: path.resolve(options.root),
+    TMPDIR: temporaryDirectory,
+    TMP: temporaryDirectory,
+    TEMP: temporaryDirectory,
+    npm_config_cache: path.join(cacheDirectory, 'npm'),
+    YARN_CACHE_FOLDER: path.join(cacheDirectory, 'yarn'),
+    WECHAT_INSPECTOR_SANDBOX: '1',
+  }
+}
+
+function isSandboxEnvironmentKey(key: string): boolean {
+  return /^(?:PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_.+|TERM|COLORTERM|CI|NVM_DIR|NODE_OPTIONS|PNPM_HOME|COREPACK_HOME)$/i.test(key)
+}
+
+function firstPathDirectory(environment: Readonly<Record<string, string>>): string | undefined {
+  const pathKey = Object.keys(environment).find(key => key.toLowerCase() === 'path')
+  return pathKey ? environment[pathKey]?.split(path.delimiter)[0] : undefined
 }
 
 export function terminateProcessTree(child: Pick<ChildProcess, 'pid' | 'kill'>, platform = process.platform): void {

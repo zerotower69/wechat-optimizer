@@ -1,0 +1,72 @@
+{
+  "name": "@kaitow/wechat-optimizer-webpack",
+  "type": "module",
+  "version": "1.0.0-alpha.2",
+  "description": "Webpack 4/5 bridge for the WeChat mini-program optimizer",
+  "author": {
+    "name": "zerotower",
+    "email": "zerotower@163.com"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
+    "directory": "packages/wechat-optimizer-webpack"
+  },
+  "keywords": [
+    "wechat",
+    "mini-program",
+    "webpack",
+    "webpack-plugin",
+    "optimizer"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.cts",
+      "require": "./dist/index.cjs"
+    },
+    "./webpack4": {
+      "types": "./dist/webpack4.d.cts",
+      "require": "./dist/webpack4.cjs"
+    },
+    "./webpack5": {
+      "types": "./dist/webpack5.d.cts",
+      "require": "./dist/webpack5.cjs"
+    }
+  },
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.cts",
+  "files": [
+    "LICENSE",
+    "README.md",
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": {
+    "node": ">=14.18.0"
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts src/webpack4.ts src/webpack5.ts --format cjs --dts --target es2019 --clean",
+    "test": "vitest run",
+    "test:webpack4-node14": "node scripts/webpack4-node14-smoke.cjs",
+    "prepublishOnly": "pnpm run build && pnpm run test"
+  },
+  "dependencies": {
+    "@kaitow/wechat-optimizer-core": "1.0.0-alpha.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsdown": "^0.18.1",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.4",
+    "webpack4": "npm:webpack@4.46.0",
+    "webpack5": "npm:webpack@5.102.1"
+  },
+  "peerDependencies": {
+    "webpack": "^4.0.0 || ^5.0.0"
+  }
+}

@@ -1,8 +1,8 @@
 {
-  "name": "@zero/wechat-optimizer-inspector",
+  "name": "@kaitow/wechat-optimizer-inspector",
   "type": "module",
-  "version": "1.0.0",
-  "description": "Report inspection, visualization CLI, and MCP integrations for @zero/wechat-optimizer",
+  "version": "1.0.0-alpha.2",
+  "description": "Report inspection, visualization CLI, and MCP integrations for @kaitow/wechat-optimizer",
   "author": {
     "name": "zerotower",
     "email": "zerotower@163.com"
@@ -13,6 +13,9 @@
     "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
     "directory": "packages/wechat-optimizer-inspector"
   },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
@@ -33,18 +36,26 @@
     "README.md",
     "dist"
   ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": {
+    "node": ">=14.18.0"
+  },
   "scripts": {
-    "build": "tsdown src/index.ts src/cli.ts src/client.ts --format esm,cjs --dts",
+    "build": "tsdown src/index.ts src/cli.ts src/client.ts --format esm,cjs --dts --target es2019",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepublishOnly": "pnpm run build && pnpm run test"
   },
   "dependencies": {
-    "@zero/wechat-optimizer-core": "workspace:*",
+    "@kaitow/wechat-optimizer-core": "1.0.0-alpha.2",
     "chart.js": "^4.5.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "@zero/wechat-optimizer-bridge": "workspace:*",
+    "@kaitow/wechat-optimizer-bridge": "1.0.0-alpha.2",
     "tsdown": "^0.18.1",
     "typescript": "^5.7.3",
     "vitest": "^3.2.4"

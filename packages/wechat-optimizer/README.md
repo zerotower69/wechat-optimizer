@@ -1,4 +1,4 @@
-# @zero/wechat-optimizer
+# @kaitow/wechat-optimizer
 
 > [!TIP]
 > uni-app 微信小程序分包优化插件。适用于 Vite 驱动的 Vue 3 uni-app 项目。
@@ -19,7 +19,7 @@
 ## 安装
 
 ```bash
-pnpm add -D @zero/wechat-optimizer
+pnpm add -D @kaitow/wechat-optimizer
 ```
 
 本地测试时，也可以使用工作区的 `link:app` 命令链接构建后的包。
@@ -44,7 +44,7 @@ pnpm add -D @zero/wechat-optimizer
 
 ```ts
 import uni from '@dcloudio/vite-plugin-uni'
-import Optimization, { createStrategy } from '@zero/wechat-optimizer'
+import Optimization, { createStrategy } from '@kaitow/wechat-optimizer'
 import { defineConfig } from 'vite'
 
 const featureStrategy = createStrategy({
@@ -70,7 +70,7 @@ export default defineConfig({
 })
 ```
 
-`Optimization` 是默认插件函数名，`createStrategy` 用于创建 `node_modules` 分组策略。旧的 `@uni-ku/*` 包名和旧配置字段不再支持。
+`Optimization` 是默认插件函数名，`createStrategy` 用于创建 `node_modules` 分组策略。未传入 `enabled` 时默认启用；只有显式传入 `enabled: false` 才会关闭。项目必须在 `inspector.config.*` 中配置受支持的 adapter ID，Core 会自动加载对应实现。旧的 `@uni-ku/*` 包名和旧配置字段不再支持。
 
 ### 3. 推荐入口：`inspector.config.ts`
 
@@ -78,7 +78,7 @@ export default defineConfig({
 
 ```ts
 import uni from '@dcloudio/vite-plugin-uni'
-import Optimization from '@zero/wechat-optimizer'
+import Optimization from '@kaitow/wechat-optimizer'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
@@ -93,9 +93,9 @@ export default defineConfig({
 ```
 
 ```ts
-import { createStrategy } from '@zero/wechat-optimizer'
+import { createStrategy } from '@kaitow/wechat-optimizer'
 // inspector.config.ts
-import { defineInspectorConfig } from '@zero/wechat-optimizer-core'
+import { defineInspectorConfig } from '@kaitow/wechat-optimizer-core'
 
 const featureStrategy = createStrategy({
   name: 'feature',
@@ -103,6 +103,7 @@ const featureStrategy = createStrategy({
 })
 
 export default defineInspectorConfig({
+  adapter: 'uniapp-vite',
   optimizer: {
     features: { packageSplit: true, asyncImport: true, asyncComponent: true },
     mainPackage: { modules: ['hooks/useBindPhoneGuide.ts'] },
@@ -114,10 +115,10 @@ export default defineInspectorConfig({
 
 | 入口选项 | 类型 | 默认值 | 作用 |
 | --- | --- | --- | --- |
-| `enabled` | `boolean` | 传入了任意旧版业务选项时为 `true` | 停止开关：`false` 时返回空插件列表，不加载配置，不影响业务产物。 |
-| `configFile` | `string` | 自动发现 `inspector.config.ts/mts/mjs/js` | 相对项目根目录的配置文件路径。 |
+| `enabled` | `boolean` | `true` | 停止开关：显式传入 `false` 时返回空插件列表，不加载配置，不影响业务产物。 |
+| `configFile` | `string` | 自动发现 `inspector.config.ts/js/mjs/cjs/mts/cts` | 相对项目根目录的配置文件路径。 |
 
-`inspector.config.ts` 由 `@zero/wechat-optimizer-core` 的 `loadInspectorConfig` 加载，项目需要能解析该包（安装或本地链接）。内联传入的运行时选项（如 `report`、`logger`、`logToFile`）会与配置文件合并；内联传入 `features`、`mainPackage`、`dependencies` 等业务选项时会提示迁移到 `inspector.config.ts`。
+`inspector.config.ts` 由 `@kaitow/wechat-optimizer-core` 的 `loadInspectorConfig` 加载，项目需要能解析该包（安装或本地链接）。`adapter` 填写内置 ID（例如 `uniapp-vite`），Core 会自动加载对应实现；缺少配置文件或 adapter 时，启用优化器会直接报错。内联传入的运行时选项（如 `report`、`logger`、`logToFile`）会与配置文件合并；内联传入 `features`、`mainPackage`、`dependencies` 等业务选项时会提示迁移到 `inspector.config.ts`。
 
 ### 4. 配置说明
 
@@ -125,7 +126,8 @@ export default defineInspectorConfig({
 
 | 配置项 | 类型 | 默认值 | 作用 | 示例 |
 | --- | --- | --- | --- | --- |
-| `enabled` | `boolean` | 见上文 | 插件启停开关，`false` 时不参与构建 | [推荐入口](#3-推荐入口inspectorconfigts) |
+| `enabled` | `boolean` | `true` | 插件启停开关，显式传入 `false` 时不参与构建 | [推荐入口](#3-推荐入口inspectorconfigts) |
+| `adapter` | `AdapterId` | 无，必须配置 | 声明当前构建平台，由 Core 自动加载对应适配器 | [推荐入口](#3-推荐入口inspectorconfigts) |
 | `configFile` | `string` | 自动发现 | `inspector.config.*` 相对路径 | [推荐入口](#3-推荐入口inspectorconfigts) |
 | `features` | `object` | 三项均为 `true` | 控制插件功能开关 | [功能开关示例](#功能开关示例) |
 | `mainPackage` | `object` | `{ modules: [], dependencies: [] }` | 声明必须留在主包的模块和依赖 | [主包保留示例](#主包保留示例) |
@@ -413,6 +415,6 @@ npm run inspect:optimizer -- --port 4174
 
 本插件的分包优化基础能力和早期设计思路来源于 [uni-ku/bundle-optimizer](https://github.com/uni-ku/bundle-optimizer)，感谢 `uni-ku` 团队及原作者的开源工作。
 
-相关历史实现和提交过程可参考 [Vanisper/uniapp-bundle-optimizer](https://github.com/Vanisper/uniapp-bundle-optimizer)。当前 `@zero/wechat-optimizer` 是独立维护和发布的版本，新增了策略化 `node_modules` 搬迁、静态依赖图、固定报告协议、微信产物分析协作以及 MCP / Inspector 配套能力。
+相关历史实现和提交过程可参考 [Vanisper/uniapp-bundle-optimizer](https://github.com/Vanisper/uniapp-bundle-optimizer)。当前 `@kaitow/wechat-optimizer` 是独立维护和发布的版本，新增了策略化 `node_modules` 搬迁、静态依赖图、固定报告协议、微信产物分析协作以及 MCP / Inspector 配套能力。
 
 许可证和版权信息请以本包随附的 `LICENSE` 文件及上游仓库许可说明为准。

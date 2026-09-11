@@ -1,5 +1,7 @@
+import type { SourceDependencyGraph } from '@kaitow/wechat-optimizer-core'
 import type { ManualChunkMeta } from '../../type'
 import type { PackageManagerDetection } from './package-manager'
+import { createHash } from 'node:crypto'
 
 export type StaticDependencyScope = 'main' | 'subpackage' | 'node-modules'
 export type StaticDependencyLinkType = 'static' | 'dynamic'
@@ -272,4 +274,37 @@ export function createStaticDependencyGraph(
   options: StaticDependencyGraphOptions,
 ): StaticDependencyGraph {
   return new StaticDependencyGraph(meta, options)
+}
+
+export function toSourceDependencyGraph(snapshot: StaticDependencyGraphSnapshot): SourceDependencyGraph {
+  const nodes = snapshot.nodes.map(node => ({
+    id: node.id,
+    kind: node.isVirtual ? 'virtual-module' : node.scope === 'node-modules' ? 'npm-package-module' : 'source-file',
+    name: node.normalizedId,
+    scope: node.scope,
+    source: node.normalizedId,
+    packageName: node.nodeModulePackage,
+    metadata: {
+      isEntry: node.isEntry,
+      subpackageRoot: node.subpackageRoot,
+      virtualType: node.virtualType,
+    },
+  }))
+  const relations = snapshot.links.map(link => ({
+    id: `${link.type}:${link.source}->${link.target}`,
+    kind: link.type === 'dynamic' ? 'dynamic-import' : 'static-import',
+    sourceId: link.source,
+    targetId: link.target,
+    dynamic: link.type === 'dynamic',
+  }))
+  const fingerprint = createHash('sha256').update(JSON.stringify({ nodes, relations })).digest('hex')
+  return {
+    schemaVersion: 1,
+    stage: snapshot.stage ?? 'before',
+    nodes,
+    relations,
+    fingerprint,
+    diagnostics: [],
+    placements: snapshot.placements,
+  }
 }

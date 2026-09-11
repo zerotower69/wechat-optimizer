@@ -1,4 +1,4 @@
-# @zero/wechat-artifact-analyzer
+# @kaitow/wechat-artifact-analyzer
 
 > [!TIP]
 > 只读分析微信小程序构建产物，用于生成优化前后的真实包体积快照。
@@ -10,22 +10,22 @@
 本包只负责分析已经生成的小程序产物。负责实际分包优化的插件是：
 
 ```text
-@zero/wechat-optimizer
+@kaitow/wechat-optimizer
 ```
 
 负责依赖图可视化和线上 UI 的是：
 
 ```text
-@zero/wechat-optimizer-inspector
+@kaitow/wechat-optimizer-inspector
 ```
 
 提供 MCP 工具、Resources 和 Prompt 的是独立包：
 
 ```text
-@zero/wechat-optimizer-mcp
+@kaitow/wechat-optimizer-mcp
 ```
 
-推荐流程是：先在 Vite 中配置 `@zero/wechat-optimizer`，再使用本包生成 `before / after` 包体快照，最后使用 Inspector 对比结果。
+推荐流程是：先在 Vite 中配置 `@kaitow/wechat-optimizer`，再使用本包生成 `before / after` 包体快照，最后使用 Inspector 对比结果。
 
 ## 🚀 CLI
 

@@ -1,19 +1,52 @@
 {
-  "name": "@zero/wechat-optimizer-core",
+  "name": "@kaitow/wechat-optimizer-core",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.0.0-alpha.2",
   "description": "Shared configuration, report, diagnostics, and source-mapping contracts for uni-app optimizer tools",
-  "author": { "name": "zerotower", "email": "zerotower@163.com" },
+  "author": {
+    "name": "zerotower",
+    "email": "zerotower@163.com"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
     "directory": "packages/wechat-optimizer-core"
   },
-  "exports": { ".": { "types": "./dist/index.d.mts", "import": "./dist/index.mjs", "require": "./dist/index.cjs" } },
-  "files": ["LICENSE", "README.md", "dist"],
-  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
-  "scripts": { "build": "tsdown", "test": "vitest run" },
-  "dependencies": { "jiti": "^2.4.2" },
-  "devDependencies": { "@types/node": "^22.10.2", "tsdown": "^0.18.1", "typescript": "^5.7.3", "vitest": "^3.2.4" }
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "engines": {
+    "node": ">=14.18.0"
+  },
+  "scripts": {
+    "build": "tsdown --format esm,cjs --dts --target es2019",
+    "test": "vitest run",
+    "prepublishOnly": "pnpm run build && pnpm run test"
+  },
+  "dependencies": {
+    "jiti": "^2.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsdown": "^0.18.1",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.4"
+  }
 }

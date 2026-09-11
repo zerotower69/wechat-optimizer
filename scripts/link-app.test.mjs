@@ -25,9 +25,9 @@ function run(script, args) {
 
 test('link and unlink only manage the link created by the tool', () => {
   const appDirectory = createConsumer()
-  const targetPath = path.join(appDirectory, 'node_modules/@zero/wechat-optimizer')
+  const targetPath = path.join(appDirectory, 'node_modules/@kaitow/wechat-optimizer')
 
-  run(linkScript, ['--app-dir', appDirectory, '--package', '@zero/wechat-optimizer'])
+  run(linkScript, ['--app-dir', appDirectory, '--package', '@kaitow/wechat-optimizer'])
   assert.equal(fs.realpathSync(targetPath), fs.realpathSync(packageDirectory))
   assert.match(run(linkScript, ['--app-dir', appDirectory]), /Already linked/)
   run(unlinkScript, ['--app-dir', appDirectory])
@@ -36,7 +36,7 @@ test('link and unlink only manage the link created by the tool', () => {
 
 test('refuses to replace a consumer-owned package directory', () => {
   const appDirectory = createConsumer()
-  const targetDirectory = path.join(appDirectory, 'node_modules/@zero/wechat-optimizer')
+  const targetDirectory = path.join(appDirectory, 'node_modules/@kaitow/wechat-optimizer')
   fs.mkdirSync(targetDirectory, { recursive: true })
 
   assert.throws(
@@ -47,7 +47,7 @@ test('refuses to replace a consumer-owned package directory', () => {
 
 test('refuses to unlink a changed target', () => {
   const appDirectory = createConsumer()
-  const targetPath = path.join(appDirectory, 'node_modules/@zero/wechat-optimizer')
+  const targetPath = path.join(appDirectory, 'node_modules/@kaitow/wechat-optimizer')
   run(linkScript, ['--app-dir', appDirectory])
   fs.unlinkSync(targetPath)
   fs.symlinkSync(workspaceRoot, targetPath, 'junction')
@@ -62,9 +62,9 @@ test('links package bin entries so the consumer can resolve local CLI commands',
   const appDirectory = createConsumer()
   const binPath = path.join(appDirectory, 'node_modules/.bin/wechat-inspector-legacy')
 
-  run(linkScript, ['--app-dir', appDirectory, '--package', '@zero/wechat-optimizer-inspector'])
+  run(linkScript, ['--app-dir', appDirectory, '--package', '@kaitow/wechat-optimizer-inspector'])
   assert.equal(fs.realpathSync(binPath), fs.realpathSync(path.join(inspectorDirectory, 'dist/cli.mjs')))
 
-  run(unlinkScript, ['--app-dir', appDirectory, '--package', '@zero/wechat-optimizer-inspector'])
+  run(unlinkScript, ['--app-dir', appDirectory, '--package', '@kaitow/wechat-optimizer-inspector'])
   assert.equal(fs.existsSync(binPath), false)
 })

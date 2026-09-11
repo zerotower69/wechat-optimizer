@@ -1,5 +1,5 @@
-import type { HomeDashboard } from '@zero/wechat-optimizer-inspector/client'
-import { loadHomeDashboard } from '@zero/wechat-optimizer-inspector/client'
+import type { HomeDashboard } from '@kaitow/wechat-optimizer-inspector/client'
+import { loadHomeDashboard } from '@kaitow/wechat-optimizer-inspector/client'
 import { defineComponent, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import BudgetTable from '../components/BudgetTable'

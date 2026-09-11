@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createLoadingViewModel } from './loading-view-model'
+import { createLoadingViewModel, selectAnalysisLogs } from './loading-view-model'
 
 describe('loading view model', () => {
   it('shows completed progress before the active stage', () => {
@@ -46,5 +46,26 @@ describe('loading view model', () => {
     expect(view.title).toBe('分析未完成')
     expect(view.showOverview).toBe(false)
     expect(view.showRetry).toBe(true)
+  })
+
+  it('keeps compiler error context visible after npm lifecycle noise', () => {
+    const logs = [
+      ...Array.from({ length: 20 }, (_, index) => ({ message: `warning ${index}` })),
+      { message: 'ERROR Failed to compile with 2 errors' },
+      { message: 'Syntax Error: TypeError: token.type.endsWith is not a function' },
+      { message: 'ValidationError: options has an unknown property \'additionalData\'.' },
+      ...Array.from({ length: 18 }, (_, index) => ({ message: `npm ERR! lifecycle ${index}` })),
+    ]
+
+    const visible = selectAnalysisLogs(logs, true)
+
+    expect(visible[0]?.message).toContain('Failed to compile')
+    expect(visible.some(log => String(log.message).includes('additionalData'))).toBe(true)
+  })
+
+  it('keeps a concise tail while analysis is running', () => {
+    const logs = Array.from({ length: 20 }, (_, index) => ({ message: `log ${index}` }))
+
+    expect(selectAnalysisLogs(logs, false)).toEqual(logs.slice(-12))
   })
 })

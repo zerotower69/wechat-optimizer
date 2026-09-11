@@ -5,6 +5,7 @@ import process from 'node:process'
 const publishedPackageDirectories = [
   'packages/wechat-optimizer-core',
   'packages/wechat-optimizer',
+  'packages/wechat-optimizer-webpack',
   'packages/wechat-optimizer-bridge',
   'packages/wechat-optimizer-inspector',
   'packages/wechat-optimizer-inspector-web',
@@ -17,10 +18,11 @@ const semanticVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0
 const usage = [
   'Usage: pnpm version:packages <patch|minor|major|version>',
   '',
-  'Updates @zero/wechat-optimizer-core, @zero/wechat-optimizer,',
-  '@zero/wechat-optimizer-bridge, @zero/wechat-optimizer-inspector,',
-  '@zero/wechat-optimizer-inspector-web, @zero/wechat-optimizer-mcp,',
-  'and @zero/wechat-artifact-analyzer',
+  'Updates @kaitow/wechat-optimizer-core, @kaitow/wechat-optimizer,',
+  '@kaitow/wechat-optimizer-webpack,',
+  '@kaitow/wechat-optimizer-bridge, @kaitow/wechat-optimizer-inspector,',
+  '@kaitow/wechat-optimizer-inspector-web, @kaitow/wechat-optimizer-mcp,',
+  'and @kaitow/wechat-artifact-analyzer',
   'to the same version.',
   '',
   'Options:',

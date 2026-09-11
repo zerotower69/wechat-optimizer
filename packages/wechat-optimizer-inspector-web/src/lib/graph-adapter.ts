@@ -63,7 +63,7 @@ const ASSET_EXTENSIONS = new Set([...IMAGE_EXTENSIONS, ...FONT_EXTENSIONS, 'mp3'
 const STATUS_TAG_PRIORITY: GraphStatusTag[] = ['CONFLICT', 'MOVED', 'DUPLICATE', 'ENTRY', 'RETAINED', 'SKIPPED']
 
 export function normalizeModuleId(value: string): string {
-  return value.replaceAll('\\', '/').split('?')[0]
+  return value.split('\\').join('/').split('?')[0]
 }
 
 export function extensionOf(node: Pick<GraphStageNode, 'id' | 'extension'>): string {

@@ -1,4 +1,4 @@
-import type { DependencyCompatibilityResponse, PackageVersionsResponse, ProjectDependency } from '@zero/wechat-optimizer-inspector/client'
+import type { DependencyCompatibilityResponse, PackageVersionsResponse, ProjectDependency } from '@kaitow/wechat-optimizer-inspector/client'
 import type { PropType } from 'vue'
 import { Check, ChevronDown, CircleAlert, Download, LoaderCircle, RefreshCw, ShieldCheck, ShieldX, Tag, TriangleAlert } from '@lucide/vue'
 import { defineComponent } from 'vue'

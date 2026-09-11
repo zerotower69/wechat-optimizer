@@ -1,4 +1,4 @@
-import type { McpHeartbeatState } from '@zero/wechat-optimizer-inspector/client'
+import type { McpHeartbeatState } from '@kaitow/wechat-optimizer-inspector/client'
 import type { PropType } from 'vue'
 import { Check, Copy } from '@lucide/vue'
 import { defineComponent, onBeforeUnmount, ref } from 'vue'

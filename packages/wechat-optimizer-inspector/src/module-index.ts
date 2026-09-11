@@ -170,5 +170,5 @@ function getEndpointId(endpoint: LinkWithMetadata['source']): string {
 }
 
 function normalizePath(value: string): string {
-  return value.replaceAll('\\', '/').replace(/^\/+|\/+$/g, '')
+  return value.split('\\').join('/').replace(/^\/+|\/+$/g, '')
 }

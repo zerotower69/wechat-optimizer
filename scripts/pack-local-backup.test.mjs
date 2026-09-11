@@ -16,13 +16,13 @@ test('backup manifest contains package tarballs and versions', () => {
   try {
     const result = runBackupScript({
       projectRoot,
-      packages: ['@zero/wechat-optimizer'],
+      packages: ['@kaitow/wechat-optimizer'],
       timestamp: 'test-run',
       skipBuild: true,
     })
-    assert.equal(result.manifest.packages['@zero/wechat-optimizer'].version, '1.0.0')
-    assert.ok(result.manifest.packages['@zero/wechat-optimizer'].tarball.endsWith('.tgz'))
-    assert.ok(fs.existsSync(path.join(result.directory, result.manifest.packages['@zero/wechat-optimizer'].tarball)))
+    assert.equal(result.manifest.packages['@kaitow/wechat-optimizer'].version, '1.0.0')
+    assert.ok(result.manifest.packages['@kaitow/wechat-optimizer'].tarball.endsWith('.tgz'))
+    assert.ok(fs.existsSync(path.join(result.directory, result.manifest.packages['@kaitow/wechat-optimizer'].tarball)))
     assert.ok(fs.existsSync(path.join(result.directory, 'backup.manifest.json')))
     const readme = fs.readFileSync(path.join(result.directory, 'README.md'), 'utf8')
     assert.match(readme, /pnpm add --save-dev \.\/vendor\/zero-wechat-local-packages\/test-run\//)
@@ -46,7 +46,7 @@ test('disabled optimizer control does not add business options to vite config', 
   const projectRoot = createConsumer()
   try {
     const viteConfig = [
-      'import Optimization from \'@zero/wechat-optimizer\'',
+      'import Optimization from \'@kaitow/wechat-optimizer\'',
       '',
       'export default {',
       '  plugins: [',

@@ -1,12 +1,12 @@
-# @zero/wechat-optimizer-inspector-web
+# @kaitow/wechat-optimizer-inspector-web
 
 > [!TIP]
-> Vue 3 + vue-router + TSX 构建的在线 Inspector 前端。由 `@zero/wechat-optimizer-bridge` 同源托管，连接 Bridge 查看报告、策略决策、诊断和源码。
+> Vue 3 + vue-router + TSX 构建的在线 Inspector 前端。由 `@kaitow/wechat-optimizer-bridge` 同源托管，连接 Bridge 查看报告、策略决策、诊断和源码。
 
-`@zero/wechat-optimizer-inspector-web` 是 Inspector 的在线 UI：
+`@kaitow/wechat-optimizer-inspector-web` 是 Inspector 的在线 UI：
 
 - 技术栈：Vue 3.5 + vue-router 4 + TSX（`@vitejs/plugin-vue-jsx`）+ Vite 6，全部页面使用 TSX 编写，便于直接阅读和修改。
-- 所有业务逻辑（Bridge 客户端、路由模型、报告/分析数据装配、错误脱敏）来自 `@zero/wechat-optimizer-inspector/client` 子入口；本包只负责视图和状态。
+- 所有业务逻辑（Bridge 客户端、路由模型、报告/分析数据装配、错误脱敏）来自 `@kaitow/wechat-optimizer-inspector/client` 子入口；本包只负责视图和状态。
 - 不参与 Vite 分包决策，不读取本地文件，不修改源码或产物。
 
 ## 使用方式
@@ -16,7 +16,7 @@
 构建后启动 Bridge，浏览器直接访问 Bridge 地址即可：
 
 ```bash
-pnpm --filter @zero/wechat-optimizer-inspector-web build
+pnpm --filter @kaitow/wechat-optimizer-inspector-web build
 npx wechat-inspector run --project-root /absolute/path/to/mini-program --host 127.0.0.1 --port 4173
 ```
 
@@ -25,7 +25,7 @@ npx wechat-inspector run --project-root /absolute/path/to/mini-program --host 12
 ### 方式二：本地开发服务器
 
 ```bash
-pnpm --filter @zero/wechat-optimizer-inspector-web dev
+pnpm --filter @kaitow/wechat-optimizer-inspector-web dev
 ```
 
 默认在 `http://127.0.0.1:5173/` 启动，`/api` 和 `/source`（WebSocket）代理到 `http://127.0.0.1:4173` 的 Bridge。可用环境变量 `INSPECTOR_WEB_BRIDGE` 覆盖目标地址。
@@ -67,12 +67,12 @@ src/
 ## 开发
 
 ```bash
-pnpm --filter @zero/wechat-optimizer-inspector-web build      # 构建到 dist/
-pnpm --filter @zero/wechat-optimizer-inspector-web test       # vitest 单元测试
+pnpm --filter @kaitow/wechat-optimizer-inspector-web build      # 构建到 dist/
+pnpm --filter @kaitow/wechat-optimizer-inspector-web test       # vitest 单元测试
 pnpm typecheck:web                                            # tsc 类型检查（不检查 *.test.ts）
 ```
 
-修改 `@zero/wechat-optimizer-inspector` 的 `client` 逻辑后，需要先重新构建 inspector 包再构建本包。
+修改 `@kaitow/wechat-optimizer-inspector` 的 `client` 逻辑后，需要先重新构建 inspector 包再构建本包。
 
 ## 安全边界
 

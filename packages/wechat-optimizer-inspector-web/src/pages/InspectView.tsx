@@ -4,7 +4,7 @@ import ArtifactPreviewMetrics from '../components/ArtifactPreviewMetrics'
 import DiagnosticsList from '../components/DiagnosticsList'
 import { useAnalysis } from '../state/analysis'
 import { useBridge } from '../state/bridge'
-import { createArtifactPreviewView, createInspectionViewModel } from './inspect-view-model'
+import { createArtifactPreviewView, createInspectionViewModel, createNodeRuntimeView } from './inspect-view-model'
 
 export default defineComponent({
   name: 'InspectView',
@@ -28,6 +28,11 @@ export default defineComponent({
       finally { busy.value = false }
     }
     const start = async () => {
+      const runtime = createNodeRuntimeView(analysis.state.inspection?.nodeRuntime as Record<string, any> | undefined)
+      if (runtime.blocked) {
+        error.value = runtime.message ?? 'Node 运行时不可用。'
+        return
+      }
       busy.value = true
       error.value = ''
       try {
@@ -50,6 +55,7 @@ export default defineComponent({
       const diagnostics = (inspection.diagnostics ?? inspection.detectionDiagnostics ?? []) as any[]
       const preview = inspection.preview as Record<string, any> | undefined
       const previewView = createArtifactPreviewView(preview)
+      const nodeRuntime = createNodeRuntimeView(inspection.nodeRuntime as Record<string, any> | undefined)
       return (
         <div class="inspect-page">
           <div class="page-heading">
@@ -99,6 +105,12 @@ export default defineComponent({
                 </dd>
                 <dt>输出目录</dt>
                 <dd class="mono">{preview?.directory ?? view.outputDirectory ?? '尚未生成'}</dd>
+                <dt>构建 Node</dt>
+                <dd>
+                  <span class={`status-chip ${nodeRuntime.blocked ? 'failed' : 'fresh'}`}>{nodeRuntime.version}</span>
+                  {' '}
+                  {nodeRuntime.blocked ? '不可用' : 'NVM 可用'}
+                </dd>
               </div>
               <ArtifactPreviewMetrics preview={previewView} />
             </article>

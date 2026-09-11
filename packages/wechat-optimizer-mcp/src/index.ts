@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createDiagnostics, loadInspectorConfig, loadProjectReports, readProjectManifest, resolveSourceLocation } from '@zero/wechat-optimizer-core'
+import { createDiagnostics, loadInspectorConfig, loadProjectReports, readProjectManifest, resolveSourceLocation } from '@kaitow/wechat-optimizer-core'
 
 export { createOptimizerMcpHttpHandler } from './http'
 export type { OptimizerMcpHttpHandler } from './http'

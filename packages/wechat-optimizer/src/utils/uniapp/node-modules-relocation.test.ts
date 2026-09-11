@@ -69,4 +69,29 @@ describe('relocateNodeModulesPackages', () => {
     expect(fs.existsSync(path.join(distDir, 'pages-demo/node-modules/@scope/a/component/index.json'))).toBe(true)
     expect(fs.existsSync(path.join(distDir, 'pages-demo/node-modules/b/component/index.js'))).toBe(true)
   })
+
+  it('rewrites absolute node-modules component references without leaving a leading slash', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-relocation-'))
+    temporaryDirectories.push(distDir)
+
+    fs.mkdirSync(path.join(distDir, 'node-modules/pkg/component'), { recursive: true })
+    fs.mkdirSync(path.join(distDir, 'pages-demo/components'), { recursive: true })
+    fs.writeFileSync(path.join(distDir, 'node-modules/pkg/component/index.js'), '')
+    fs.writeFileSync(path.join(distDir, 'pages-demo/components/index.json'), JSON.stringify({
+      usingComponents: {
+        demo: '/node-modules/pkg/component/index',
+      },
+    }))
+
+    relocateNodeModulesPackages({
+      distDir,
+      plans: [{ packageName: 'pkg', subpackages: ['pages-demo'] }],
+    })
+
+    expect(JSON.parse(fs.readFileSync(path.join(distDir, 'pages-demo/components/index.json'), 'utf8'))).toEqual({
+      usingComponents: {
+        demo: '../node-modules/pkg/component/index',
+      },
+    })
+  })
 })

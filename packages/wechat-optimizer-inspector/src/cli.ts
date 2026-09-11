@@ -33,7 +33,7 @@ async function main() {
   }
   const reportDir = process.cwd()
   if (command === 'mcp') {
-    console.error('The Inspector MCP server moved to @zero/wechat-optimizer-mcp.')
+    console.error('The Inspector MCP server moved to @kaitow/wechat-optimizer-mcp.')
     console.error(`Run \`npx wechat-inspector-mcp --project-root ${reportDir}\` instead.`)
     process.exitCode = 1
     return

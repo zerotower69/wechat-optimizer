@@ -1,7 +1,6 @@
-import type { DiagnosticInput, DiagnosticKind, EditorSpawn, ReportStage, VisualizationNode, VisualizationStage } from '@zero/wechat-optimizer-core'
+import type { DiagnosticInput, DiagnosticKind, EditorSpawn, ReportStage, VisualizationNode, VisualizationStage } from '@kaitow/wechat-optimizer-core'
 import fs from 'node:fs'
 import path from 'node:path'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   createDiagnostics,
   createPackageSizeComparison,
@@ -19,7 +18,8 @@ import {
   resolveSourceLocation,
   sanitizeConfigValue,
   SourceAccessError,
-} from '@zero/wechat-optimizer-core'
+} from '@kaitow/wechat-optimizer-core'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { getOptimizerPolicy, getOptimizerRevision } from './index'
 import { registerOptimizerPrompts } from './prompts'
@@ -114,7 +114,7 @@ function createCurrentOptimizationContext(root: string, options: OptimizerMcpSer
 export function createOptimizerMcpServer(projectRoot: string, options: OptimizerMcpServerOptions = {}) {
   const root = path.resolve(projectRoot)
   const server = new McpServer({
-    name: '@zero/wechat-optimizer-mcp',
+    name: '@kaitow/wechat-optimizer-mcp',
     version: '1.0.0',
   }, {
     capabilities: { tools: {}, resources: {}, prompts: {} },

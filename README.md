@@ -9,24 +9,24 @@
 
 | 包 | 职责 |
 | --- | --- |
-| `@zero/wechat-optimizer-core` | 纯能力层：配置加载与脱敏、报告模型、源码映射、项目元数据、编辑器命令 |
-| `@zero/wechat-optimizer` | Vite / uni-app 分包优化插件，只参与构建过程 |
-| `@zero/wechat-optimizer-bridge` | 本地 HTTP + WebSocket 桥接：授权、报告/配置/源码 API、实时事件 |
-| `@zero/wechat-optimizer-inspector` | 报告检查工具：静态报告 CLI、线上 UI 客户端逻辑（`/client` 入口）；离线时降级为静态报告页 |
-| `@zero/wechat-optimizer-inspector-web` | Vue 3 + vue-router + TSX 在线 Inspector 前端，由 Bridge 同源托管 |
-| `@zero/wechat-optimizer-mcp` | 独立 MCP 适配器：优化器工具、Resources 和 Prompts |
-| `@zero/wechat-artifact-analyzer` | 分析微信小程序构建产物和各包体积 |
+| `@kaitow/wechat-optimizer-core` | 纯能力层：配置加载与脱敏、报告模型、源码映射、项目元数据、编辑器命令 |
+| `@kaitow/wechat-optimizer` | Vite / uni-app 分包优化插件，只参与构建过程 |
+| `@kaitow/wechat-optimizer-bridge` | 本地 HTTP + WebSocket 桥接：授权、报告/配置/源码 API、实时事件 |
+| `@kaitow/wechat-optimizer-inspector` | 报告检查工具：静态报告 CLI、线上 UI 客户端逻辑（`/client` 入口）；离线时降级为静态报告页 |
+| `@kaitow/wechat-optimizer-inspector-web` | Vue 3 + vue-router + TSX 在线 Inspector 前端，由 Bridge 同源托管 |
+| `@kaitow/wechat-optimizer-mcp` | 独立 MCP 适配器：优化器工具、Resources 和 Prompts |
+| `@kaitow/wechat-artifact-analyzer` | 分析微信小程序构建产物和各包体积 |
 
-如果只需要 uni-app 分包优化，请安装 `@zero/wechat-optimizer`；使用 `inspector.config.ts` 时还需要链接 `@zero/wechat-optimizer-core`。Bridge、Inspector、MCP 和微信产物分析器是构建之外的本地/线上工具，按需使用。
+如果只需要 uni-app 分包优化，请安装 `@kaitow/wechat-optimizer`；使用 `inspector.config.ts` 时还需要链接 `@kaitow/wechat-optimizer-core`。Bridge、Inspector、MCP 和微信产物分析器是构建之外的本地/线上工具，按需使用。
 
-七个包使用统一版本号：包间依赖在 workspace 内写作 `workspace:*`，`pnpm pack` / 发布时会自动替换为真实版本，因此版本升级不需要同步修改依赖范围。
+八个包使用统一版本号：包间依赖在 workspace 内写作 `workspace:*`，`pnpm pack` / 发布时会自动替换为真实版本，因此版本升级不需要同步修改依赖范围。
 
 ## 消费者接入（vite.config + inspector.config）
 
 小程序工程的 `vite.config.mts` 只保留启停开关和运行时选项：
 
 ```ts
-import Optimization from '@zero/wechat-optimizer'
+import Optimization from '@kaitow/wechat-optimizer'
 
 Optimization({
   enabled: process.env.ZERO_WECHAT_OPTIMIZER !== 'false',
@@ -35,18 +35,33 @@ Optimization({
 })
 ```
 
-`features`、`mainPackage`、`dependencies`、`chunkPriority` 等业务选项写在项目根目录的 `inspector.config.ts`：
+`features`、`mainPackage`、`dependencies`、`chunkPriority` 和评分权重等业务选项写在项目根目录的 `inspector.config.ts`：
 
 ```ts
-import { createStrategy } from '@zero/wechat-optimizer'
-import { defineInspectorConfig } from '@zero/wechat-optimizer-core'
+import { createStrategy } from '@kaitow/wechat-optimizer'
+import { defineInspectorConfig } from '@kaitow/wechat-optimizer-core'
 
 export default defineInspectorConfig({
-  optimizer: { /* features、mainPackage、dependencies、chunkPriority... */ },
+  adapter: 'uniapp-vite',
+  optimizer: {
+    scoring: {
+      weights: {
+        main: 45, // 主包体积
+        largest: 20, // 最大分包体积
+        total: 20, // 所有包总体积
+        risk: 15, // 跨包同步依赖风险
+      },
+    },
+    // 其余 features、mainPackage、dependencies、chunkPriority 等策略继续写在这里
+  },
 })
 ```
 
+四项权重会在每次 Runtime 构建时从 `inspector.config.*` 重新读取，并按比例归一化为 100 分。修改权重后需要重新执行一次 `package.json` 中选定的构建脚本，新的权重才会写入该 Runtime 的配置快照并参与评分；历史 Runtime 保留原来的权重，便于比较不同策略。
+
 `ZERO_WECHAT_OPTIMIZER=false` 是停止开关：优化器直接返回空插件列表，不加载配置、不影响业务产物。
+
+`enabled` 省略时默认启用。除非显式设置 `enabled: false`，否则项目根目录必须存在 `inspector.config.ts/js/mjs/cjs` 等配置文件，并配置受支持的 `adapter` ID；Core 会自动加载对应适配器，未知 ID 或缺少配置文件时启动直接报错。
 
 ## 本地开发
 
@@ -59,7 +74,7 @@ pnpm test:workspace-tools
 
 ## 版本管理
 
-七个发布包使用同一个版本号：`@zero/wechat-optimizer-core`、`@zero/wechat-optimizer`、`@zero/wechat-optimizer-bridge`、`@zero/wechat-optimizer-inspector`、`@zero/wechat-optimizer-inspector-web`、`@zero/wechat-optimizer-mcp` 和 `@zero/wechat-artifact-analyzer`。以下命令只会更新发布包的 `package.json`，不会创建 Git tag、不会提交代码，也不会改动根工作区的私有版本号。
+八个发布包使用同一个版本号：`@kaitow/wechat-optimizer-core`、`@kaitow/wechat-optimizer`、`@kaitow/wechat-optimizer-webpack`、`@kaitow/wechat-optimizer-bridge`、`@kaitow/wechat-optimizer-inspector`、`@kaitow/wechat-optimizer-inspector-web`、`@kaitow/wechat-optimizer-mcp` 和 `@kaitow/wechat-artifact-analyzer`。以下命令只会更新发布包的 `package.json`，不会创建 Git tag、不会提交代码，也不会改动根工作区的私有版本号。
 
 ```bash
 pnpm version:patch
@@ -68,7 +83,7 @@ pnpm version:major
 pnpm version:packages 1.2.3
 ```
 
-执行前会检查六个发布包当前版本是否一致；若不一致，命令会停止并保留所有文件不变，避免误发布不同版本的包。
+执行前会检查八个发布包当前版本是否一致；若不一致，命令会停止并保留所有文件不变，避免误发布不同版本的包。
 
 ## 链接到消费者工程
 
@@ -77,13 +92,13 @@ pnpm version:packages 1.2.3
 ```bash
 pnpm build
 pnpm link:app -- --app-dir /absolute/path/to/psy-sdk-uni \
-  --package @zero/wechat-optimizer
+  --package @kaitow/wechat-optimizer
 pnpm link:app -- --app-dir /absolute/path/to/psy-sdk-uni \
-  --package @zero/wechat-optimizer-core
+  --package @kaitow/wechat-optimizer-core
 pnpm link:app -- --app-dir /absolute/path/to/psy-sdk-uni \
-  --package @zero/wechat-optimizer-inspector
+  --package @kaitow/wechat-optimizer-inspector
 pnpm link:app -- --app-dir /absolute/path/to/psy-sdk-uni \
-  --package @zero/wechat-artifact-analyzer
+  --package @kaitow/wechat-artifact-analyzer
 ```
 
 也可以使用 `--all` 一次性链接全部 workspace 包（未构建的包会被跳过）。

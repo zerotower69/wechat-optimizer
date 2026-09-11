@@ -77,7 +77,7 @@ async function discoverCapabilities(projectRoot: string, options: OptimizerMcpSe
       client.listPrompts(),
     ])
     return {
-      service: '@zero/wechat-optimizer-mcp',
+      service: '@kaitow/wechat-optimizer-mcp',
       transport: 'streamable-http',
       endpoint: '/mcp',
       instructions: 'MCP clients should connect to this URL and use tools/list before tools/call.',

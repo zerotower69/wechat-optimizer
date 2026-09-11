@@ -11,6 +11,7 @@ const versionScript = path.join(workspaceRoot, 'scripts/version-packages.mjs')
 const publishedPackageDirectories = [
   'packages/wechat-optimizer-core',
   'packages/wechat-optimizer',
+  'packages/wechat-optimizer-webpack',
   'packages/wechat-optimizer-bridge',
   'packages/wechat-optimizer-inspector',
   'packages/wechat-optimizer-inspector-web',
@@ -21,7 +22,7 @@ const publishedPackageDirectories = [
 function createWorkspace(versions = publishedPackageDirectories.map(() => '1.0.0')) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zero-wechat-versioning-'))
   fs.writeFileSync(path.join(directory, 'package.json'), `${JSON.stringify({
-    name: '@zero/wechat-optimizer-workspace',
+    name: '@kaitow/wechat-optimizer-workspace',
     private: true,
     version: '0.1.0',
   }, null, 2)}\n`)
@@ -30,7 +31,7 @@ function createWorkspace(versions = publishedPackageDirectories.map(() => '1.0.0
     const manifestPath = path.join(directory, packageDirectory, 'package.json')
     fs.mkdirSync(path.dirname(manifestPath), { recursive: true })
     fs.writeFileSync(manifestPath, `${JSON.stringify({
-      name: `@zero/test-package-${index}`,
+      name: `@kaitow/test-package-${index}`,
       version: versions[index],
     }, null, 2)}\n`)
   })

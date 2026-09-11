@@ -174,7 +174,7 @@ function asNonEmptyString(value: unknown): string | undefined {
 }
 
 function toRelativePath(value: string): string {
-  return value.replaceAll(path.sep, '/')
+  return value.split(path.sep).join('/')
 }
 
 export interface ProjectPackageQuery {

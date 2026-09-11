@@ -62,7 +62,7 @@ function isSameModule(node: DecisionNodeInput, decision: StrategyDecisionInput):
 }
 
 function normalizeId(value: string): string {
-  return value.replaceAll('\\', '/').split('?')[0]
+  return value.split('\\').join('/').split('?')[0]
 }
 
 function packageRelativePath(value: string, packageName: string): string {

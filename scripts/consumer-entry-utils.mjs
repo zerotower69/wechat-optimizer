@@ -10,7 +10,7 @@ const sourceImports = [
 
 const packageImports = [
   '\'@uni-ku/bundle-optimizer\'',
-  '\'@zero/wechat-optimizer\'',
+  '\'@kaitow/wechat-optimizer\'',
 ]
 
 // 历史一键迁移（source -> package）使用的替换目标，保持与旧流程一致。
@@ -64,7 +64,7 @@ export function switchConsumerEntry(workspaceRoot, appDirectory) {
   if (fs.existsSync(statePath)) {
     throw new Error(`Existing consumer-entry backup found; restore it before switching again: ${statePath}`)
   }
-  const modifiedContent = sourceImports.reduce((content, sourceImport) => content.replaceAll(sourceImport, switchTargetImport), inspected.content)
+  const modifiedContent = sourceImports.reduce((content, sourceImport) => content.split(sourceImport).join(switchTargetImport), inspected.content)
   fs.mkdirSync(path.dirname(statePath), { recursive: true })
   fs.writeFileSync(statePath, `${JSON.stringify({
     schemaVersion: 1,

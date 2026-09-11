@@ -1,7 +1,7 @@
-# @zero/wechat-optimizer-mcp
+# @kaitow/wechat-optimizer-mcp
 
 > [!TIP]
-> 独立 MCP 适配器：默认直接调用 `@zero/wechat-optimizer-core`，不启动 Bridge，也不依赖在线 UI。
+> 独立 MCP 适配器：默认直接调用 `@kaitow/wechat-optimizer-core`，不启动 Bridge，也不依赖在线 UI。
 
 ## 启动
 

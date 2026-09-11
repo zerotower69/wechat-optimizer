@@ -4,6 +4,7 @@ import type { SettingsDraft, SettingsTab } from '../lib/graph-settings-draft'
 import { computed, createCommentVNode, defineComponent, nextTick, ref, toRaw, watch } from 'vue'
 import { MAX_VISIBLE_NODES_MAX, MAX_VISIBLE_NODES_MIN } from '../lib/graph-preferences'
 import {
+  cloneGraphPreferences,
   commitDraft,
   createSettingsDraft,
   isDraftDirty,
@@ -68,7 +69,10 @@ export default defineComponent({
     const warning = computed(() => maxNodesWarning(settings.value.draft))
 
     const updateDraft = (mutate: (draft: GraphPreferences) => void) => {
-      const next = structuredClone(toRaw(settings.value))
+      const next: SettingsDraft = {
+        base: cloneGraphPreferences(toRaw(settings.value.base)),
+        draft: cloneGraphPreferences(toRaw(settings.value.draft)),
+      }
       mutate(next.draft)
       settings.value = next
       restoreMenuOpen.value = false

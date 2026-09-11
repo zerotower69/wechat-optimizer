@@ -46,6 +46,9 @@ export class ParseOptions {
       experimental: {
         copyToSubpackages: origin.experimental?.copyToSubpackages ?? [],
       },
+      artifacts: {
+        groups: origin.artifacts?.groups ?? [],
+      },
       report: {
         graph: {
           before: origin.report?.graph?.before ?? false,

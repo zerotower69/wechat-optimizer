@@ -63,7 +63,10 @@ const PRESETS: Record<PhysicsPresetName, PhysicsOptions> = {
 
 export function getPhysicsOptions(preset: PhysicsPresetName): PhysicsOptions {
   const source = PRESETS[preset] ?? PRESETS['vue-devtools']
-  return structuredClone(source)
+  return {
+    ...source,
+    stabilization: { ...source.stabilization },
+  }
 }
 
 export function toVisPhysicsOptions(options: PhysicsOptions): Record<string, unknown> {

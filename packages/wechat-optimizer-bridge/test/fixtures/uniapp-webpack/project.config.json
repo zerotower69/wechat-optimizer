@@ -1,0 +1,4 @@
+{
+  "appid": "wx-fixture",
+  "miniprogramRoot": "dist/build/mp-weixin"
+}

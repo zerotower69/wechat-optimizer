@@ -1,4 +1,4 @@
-import type { BridgeClient } from '@zero/wechat-optimizer-inspector/client'
+import type { BridgeClient } from '@kaitow/wechat-optimizer-inspector/client'
 import { reactive } from 'vue'
 
 export type AnalysisStatus = 'running' | 'fresh' | 'stale' | 'failed' | 'unknown'

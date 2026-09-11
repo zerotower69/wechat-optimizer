@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createOptimizationControl, defineInspectorConfig, loadInspectorConfig, resolveAnalysisConfig } from './config'
+import { createOptimizationControl, DEFAULT_SCORE_WEIGHTS, defineInspectorConfig, loadInspectorConfig, resolveAnalysisConfig, resolveScoreWeights } from './config'
 
 const fixtures: string[] = []
 
@@ -20,6 +20,12 @@ afterEach(() => {
 })
 
 describe('inspector config', () => {
+  it('resolves configurable scoring weights with defaults and normalization', () => {
+    expect(resolveScoreWeights()).toEqual(DEFAULT_SCORE_WEIGHTS)
+    expect(resolveScoreWeights({ main: 6, largest: 2, total: 1, risk: 1 })).toEqual({ main: 60, largest: 20, total: 10, risk: 10 })
+    expect(resolveScoreWeights({ main: -1, largest: 0, total: 0, risk: 0 })).toEqual(DEFAULT_SCORE_WEIGHTS)
+  })
+
   it('loads inspector.config and preserves existing optimizer option names', () => {
     const root = createFixture({
       'inspector.config.mjs': `export default { optimizer: { dependencies: { strategy: [{ name: 'decoration' }] }, mainPackage: { dependencies: ['@scope/shared'] } } }`,
@@ -30,6 +36,33 @@ describe('inspector config', () => {
     expect(loaded.source).toBe('inspector.config.mjs')
     expect(loaded.config.optimizer.dependencies?.strategy).toHaveLength(1)
     expect(loaded.config.optimizer.mainPackage?.dependencies).toEqual(['@scope/shared'])
+  })
+
+  it('loads a CommonJS config when no TypeScript config exists', () => {
+    const root = createFixture({
+      'inspector.config.cjs': `module.exports = { optimizer: { chunkPriority: 'optimizer' } }`,
+    })
+
+    const loaded = loadInspectorConfig({ root })
+
+    expect(loaded.source).toBe('inspector.config.cjs')
+    expect(loaded.config.optimizer.chunkPriority).toBe('optimizer')
+  })
+
+  it('resolves a built-in adapter ID in the loaded config', () => {
+    const root = createFixture({
+      'inspector.config.mjs': `export default { adapter: 'uniapp-vite' }`,
+    })
+
+    const loaded = loadInspectorConfig({ root })
+
+    expect(loaded.config.adapter).toMatchObject({ id: 'uniapp-vite', version: '1.0.0' })
+  })
+
+  it('reports an unknown adapter ID instead of silently detecting another platform', () => {
+    const root = createFixture({ 'inspector.config.mjs': `export default { adapter: 'unknown-platform' }` })
+    expect(loadInspectorConfig({ root }).diagnostics[0]).toMatchObject({ code: 'config-invalid' })
+    expect(loadInspectorConfig({ root }).diagnostics[0]?.message).toMatch(/Unknown adapter ID/)
   })
 
   it('reports missing and conflicting config files without silently selecting one', () => {
@@ -57,6 +90,7 @@ describe('inspector config', () => {
   })
 
   it('keeps legacy optimizer options as a compatibility fallback', () => {
+    expect(createOptimizationControl({}).enabled).toBe(true)
     expect(createOptimizationControl({ dependencies: {} }).usesLegacyOptions).toBe(true)
     expect(createOptimizationControl({ enabled: false, dependencies: {} }).enabled).toBe(false)
   })

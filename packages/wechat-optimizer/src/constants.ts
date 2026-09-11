@@ -39,7 +39,7 @@ let cachedUniEnv: UniEnv | undefined
 /**
  * 惰性解析 uni 构建环境变量。
  * 只有在构建期真正用到路径时才要求 `VITE_ROOT_DIR` / `UNI_INPUT_DIR` / `UNI_OUTPUT_DIR` 存在，
- * 保证 `import { createStrategy } from '@zero/wechat-optimizer'` 这类纯导入场景（Bridge、MCP、配置文件加载）不会在模块作用域抛错。
+ * 保证 `import { createStrategy } from '@kaitow/wechat-optimizer'` 这类纯导入场景（Bridge、MCP、配置文件加载）不会在模块作用域抛错。
  */
 function resolveUniEnv(): UniEnv {
   if (cachedUniEnv)

@@ -1,0 +1,14 @@
+{
+  "name": "fixture-taro3-webpack",
+  "version": "1.0.0",
+  "scripts": {
+    "build:weapp": "taro build --type weapp"
+  },
+  "dependencies": {
+    "@tarojs/taro": "^3.6.39"
+  },
+  "devDependencies": {
+    "@tarojs/cli": "^3.6.39",
+    "webpack": "^5.102.1"
+  }
+}

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { optimizerReportCacheDirectory, readProjectManifest } from '@zero/wechat-optimizer-core'
+import { optimizerReportCacheDirectory, readProjectManifest } from '@kaitow/wechat-optimizer-core'
 
 export type ProjectWatcherEvent = 'report.updated' | 'config.updated' | 'source.changed'
 
@@ -165,5 +165,5 @@ function newestFileIn(directory: string): string | undefined {
 
 function toRelative(root: string, filename: string) {
   const relative = path.relative(path.resolve(root), path.resolve(filename))
-  return relative === '' ? '.' : relative.replaceAll(path.sep, '/')
+  return relative === '' ? '.' : relative.split(path.sep).join('/')
 }

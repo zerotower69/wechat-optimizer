@@ -1,5 +1,5 @@
-import type { McpHeartbeatState } from '@zero/wechat-optimizer-core'
-import { MCP_HEARTBEAT_INTERVAL, readMcpHeartbeatStatus } from '@zero/wechat-optimizer-core'
+import type { McpHeartbeatState } from '@kaitow/wechat-optimizer-core'
+import { MCP_HEARTBEAT_INTERVAL, readMcpHeartbeatStatus } from '@kaitow/wechat-optimizer-core'
 
 export interface McpHeartbeatMonitor {
   close: () => void

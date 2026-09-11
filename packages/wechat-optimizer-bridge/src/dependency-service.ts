@@ -1,9 +1,11 @@
+import type { FetchLike } from '@kaitow/wechat-optimizer-core'
 import type { DependencyRegistryInfo, TerminalRegistryInfo } from './npmrc'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { nodeFetch } from '@kaitow/wechat-optimizer-core'
 import { intersects, rcompare, satisfies, valid, validRange } from 'semver'
 import { projectNpmrcRevisionSource, resolveDependencyRegistry, resolveTerminalRegistry } from './npmrc'
 
@@ -91,7 +93,7 @@ export class DependencyServiceError extends Error {
 }
 
 export class DependencyService {
-  private readonly fetcher: typeof globalThis.fetch
+  private readonly fetcher: FetchLike
   private readonly registryOverride?: string
   private readonly run: DependencyInstallRunner
   private readonly cache = new Map<string, { expiresAt: number, value: CachedPackument }>()
@@ -99,11 +101,11 @@ export class DependencyService {
 
   constructor(private readonly options: {
     root: string
-    fetch?: typeof globalThis.fetch
+    fetch?: FetchLike
     registryUrl?: string
     run?: DependencyInstallRunner
   }) {
-    this.fetcher = options.fetch ?? globalThis.fetch
+    this.fetcher = options.fetch ?? (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : nodeFetch)
     this.registryOverride = options.registryUrl
     this.run = options.run ?? runInstallCommand
   }

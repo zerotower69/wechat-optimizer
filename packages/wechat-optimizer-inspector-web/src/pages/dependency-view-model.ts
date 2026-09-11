@@ -1,4 +1,4 @@
-import type { DependencySection, ProjectDependency } from '@zero/wechat-optimizer-inspector/client'
+import type { DependencySection, ProjectDependency } from '@kaitow/wechat-optimizer-inspector/client'
 
 export const DEPENDENCY_SECTION_LABELS: Record<DependencySection, string> = {
   dependencies: '运行依赖',

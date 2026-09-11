@@ -2,7 +2,7 @@ import type { Options } from './types'
 import decodeComponent from '../decode-uri-component'
 
 export function strictUriEncode(str: string) {
-  return encodeURIComponent(str).replaceAll(/[!'()*]/g, x => `%${x.charCodeAt(0).toString(16).toUpperCase()}`)
+  return encodeURIComponent(str).replace(/[!'()*]/g, x => `%${x.charCodeAt(0).toString(16).toUpperCase()}`)
 }
 
 export function isNil(value: unknown): value is null | undefined {

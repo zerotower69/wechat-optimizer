@@ -79,7 +79,7 @@ export function createProjectFingerprint(input: ProjectFingerprintInput): Projec
 
 function normalizeRelativePath(projectRoot: string, filename: string): string | undefined {
   const absolute = path.resolve(projectRoot, filename)
-  const relativePath = path.relative(projectRoot, absolute).replaceAll(path.sep, '/')
+  const relativePath = path.relative(projectRoot, absolute).split(path.sep).join('/')
   if (!relativePath || relativePath.startsWith('../') || relativePath === '..')
     return undefined
   return relativePath

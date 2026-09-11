@@ -21,7 +21,7 @@ const MIME_TYPES: Record<string, string> = {
 export function resolveDefaultWebDistDir(): string | undefined {
   try {
     const requireModule = createRequire(import.meta.url)
-    const manifestPath = requireModule.resolve('@zero/wechat-optimizer-inspector-web/package.json')
+    const manifestPath = requireModule.resolve('@kaitow/wechat-optimizer-inspector-web/package.json')
     const distDir = path.join(path.dirname(manifestPath), 'dist')
     return existsSync(path.join(distDir, 'index.html')) ? distDir : undefined
   }

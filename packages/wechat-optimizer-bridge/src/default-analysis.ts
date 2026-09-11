@@ -1,6 +1,8 @@
 import type { AnalysisAnalyzer, AnalysisMeasurement } from './analysis-orchestrator'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
+import process from 'node:process'
+import { loadOptimizerReports } from '@kaitow/wechat-optimizer-core'
 import { AnalysisManager } from './analysis-orchestrator'
 import { inspectProject } from './project-inspection'
 
@@ -10,6 +12,7 @@ export async function createDefaultAnalysisManager(root: string): Promise<Analys
   return new AnalysisManager({
     root,
     adapter: inspection.adapter,
+    mode: process.env.WECHAT_OPTIMIZER_MODE === 'optimize' ? 'optimize' : 'analyze',
     fingerprint: createHash('sha256').update(JSON.stringify(inspection.plan ?? null)).digest('hex'),
     analyzer,
   })
@@ -17,7 +20,7 @@ export async function createDefaultAnalysisManager(root: string): Promise<Analys
 
 async function createAnalyzer(root: string): Promise<AnalysisAnalyzer> {
   try {
-    const artifactAnalyzerModule = '@zero/wechat-artifact-analyzer'
+    const artifactAnalyzerModule = '@kaitow/wechat-artifact-analyzer'
     const artifactAnalyzer = await import(artifactAnalyzerModule) as unknown as { measureWechatSize: (options: { projectDir: string, artifactDir: string, stage: 'before' | 'after', outputDir: string }) => Promise<AnalysisMeasurement> }
     return {
       measure: (stage, outputDirectory) => artifactAnalyzer.measureWechatSize({
@@ -26,7 +29,18 @@ async function createAnalyzer(root: string): Promise<AnalysisAnalyzer> {
         stage: stage === 'baseline' ? 'before' : 'after',
         outputDir: outputDirectory,
       }),
-      graph: async () => ({ nodes: [], links: [], diagnostics: [{ kind: 'graph-unavailable', level: 'warning', message: 'Default Bridge analyzer does not include a graph provider.' }] }),
+      graph: async () => {
+        const reports = loadOptimizerReports(root)
+        const graph = reports.plan ?? reports.before ?? reports.after
+        if (!graph) {
+          return { nodes: [], links: [], diagnostics: [{ kind: 'graph-unavailable', level: 'warning', message: 'No source dependency graph report was published by the build plugin.' }] }
+        }
+        return {
+          nodes: Array.isArray(graph.nodes) ? graph.nodes : [],
+          links: Array.isArray(graph.links) ? graph.links : [],
+          diagnostics: Array.isArray(graph.diagnostics) ? graph.diagnostics : [],
+        }
+      },
     }
   }
   catch (error) {

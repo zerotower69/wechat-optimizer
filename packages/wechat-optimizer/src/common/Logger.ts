@@ -82,4 +82,4 @@ export class Logger {
   }
 }
 
-export const logger = new Logger(LogLevel.INFO, 'zero:wechat-optimizer')
+export const logger = new Logger(LogLevel.INFO, 'kaitow:wechat-optimizer')

@@ -10,11 +10,11 @@ import { findWorkspacePackage, parseArguments } from './link-utils.mjs'
 const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 export const backupPackageNames = [
-  '@zero/wechat-optimizer-core',
-  '@zero/wechat-optimizer',
-  '@zero/wechat-optimizer-inspector',
-  '@zero/wechat-optimizer-bridge',
-  '@zero/wechat-optimizer-mcp',
+  '@kaitow/wechat-optimizer-core',
+  '@kaitow/wechat-optimizer',
+  '@kaitow/wechat-optimizer-inspector',
+  '@kaitow/wechat-optimizer-bridge',
+  '@kaitow/wechat-optimizer-mcp',
 ]
 
 export function readWorkspaceCommit(root) {

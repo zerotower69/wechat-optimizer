@@ -1,14 +1,18 @@
-import type { BuildCommand, CustomAdapter } from './adapter'
+import type { BuildCommand, CustomAdapter, ProjectAdapter } from './adapter'
+import type { AdapterId, AdapterReference } from './adapter-registry'
 import type { BuildSettings, McpMutationSettings } from './schema'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createJiti } from 'jiti'
+import { resolveBuiltInAdapter } from './adapter-registry'
 
 const CONFIG_FILENAMES = [
   'inspector.config.ts',
-  'inspector.config.mts',
-  'inspector.config.mjs',
   'inspector.config.js',
+  'inspector.config.mjs',
+  'inspector.config.cjs',
+  'inspector.config.mts',
+  'inspector.config.cts',
 ] as const
 
 const LEGACY_OPTION_KEYS = [
@@ -18,6 +22,7 @@ const LEGACY_OPTION_KEYS = [
   'mainPackage',
   'dependencies',
   'experimental',
+  'artifacts',
   'chunkPriority',
   'report',
   'logger',
@@ -26,9 +31,12 @@ const LEGACY_OPTION_KEYS = [
 
 export interface OptimizerConfig {
   features?: Record<string, boolean>
+  /** 产物评分策略；各项权重会在评分前归一化为百分比。 */
+  scoring?: { weights?: ScoreWeights }
   mainPackage?: { modules?: readonly string[], dependencies?: readonly string[] }
   dependencies?: { strategy?: unknown, exclude?: readonly string[], shared?: readonly string[] }
   experimental?: { copyToSubpackages?: readonly string[] }
+  artifacts?: { groups?: readonly { id: string, paths: readonly string[], subpackage?: string }[] }
   chunkPriority?: 'optimizer' | 'user'
   report?: Record<string, unknown>
   logger?: boolean | Record<string, unknown>
@@ -36,16 +44,66 @@ export interface OptimizerConfig {
   [key: string]: unknown
 }
 
+export interface ScoreWeights {
+  main?: number
+  largest?: number
+  total?: number
+  risk?: number
+}
+
+export interface ResolvedScoreWeights {
+  main: number
+  largest: number
+  total: number
+  risk: number
+}
+
+export const DEFAULT_SCORE_WEIGHTS: ResolvedScoreWeights = {
+  main: 45,
+  largest: 20,
+  total: 20,
+  risk: 15,
+}
+
+/** 合并用户策略并归一化，避免任意权重总和导致评分超过 100。 */
+export function resolveScoreWeights(weights?: ScoreWeights): ResolvedScoreWeights {
+  const merged = {
+    main: weights?.main ?? DEFAULT_SCORE_WEIGHTS.main,
+    largest: weights?.largest ?? DEFAULT_SCORE_WEIGHTS.largest,
+    total: weights?.total ?? DEFAULT_SCORE_WEIGHTS.total,
+    risk: weights?.risk ?? DEFAULT_SCORE_WEIGHTS.risk,
+  }
+  const safe = Object.fromEntries(Object.entries(merged).map(([key, value]) => [key, typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0])) as unknown as ResolvedScoreWeights
+  const sum = safe.main + safe.largest + safe.total + safe.risk
+  if (sum <= 0)
+    return DEFAULT_SCORE_WEIGHTS
+  return {
+    main: safe.main / sum * 100,
+    largest: safe.largest / sum * 100,
+    total: safe.total / sum * 100,
+    risk: safe.risk / sum * 100,
+  }
+}
+
 export interface InspectorConfig {
   optimizer: OptimizerConfig
+  /** 构建目标适配器 ID；Core 会自动加载对应的内置适配器。 */
+  adapter?: AdapterReference
   analysis?: AnalysisConfig
   mcp?: Partial<McpMutationSettings>
   source?: Record<string, unknown>
   bridge?: Record<string, unknown>
 }
 
+/** 配置作者使用的输入类型；适配器只能填写内置 ID，不能手动传入实现对象。 */
+export type InspectorConfigInput = Omit<InspectorConfig, 'adapter' | 'analysis'> & {
+  adapter?: AdapterId
+  analysis?: Omit<AnalysisConfig, 'adapter'> & { adapter?: AdapterId }
+}
+
 export interface AnalysisConfig {
-  adapter?: string
+  /** 兼容旧配置的分析适配器入口；推荐使用顶层 adapter ID。 */
+  adapter?: AdapterReference
   customAdapter?: CustomAdapter
   build?: BuildSettings
   options?: Record<string, unknown>
@@ -92,7 +150,7 @@ export interface OptimizationControl {
   legacyOptions: OptimizerConfig
 }
 
-export function defineInspectorConfig<T extends InspectorConfig>(config: T): T {
+export function defineInspectorConfig<T extends InspectorConfigInput>(config: T): T {
   return config
 }
 
@@ -140,7 +198,7 @@ export function createOptimizationControl(options: OptimizationControlOptions = 
   const usesLegacyOptions = Object.keys(legacyOptions).length > 0
 
   return {
-    enabled: options.enabled ?? usesLegacyOptions,
+    enabled: options.enabled ?? true,
     configFile: options.configFile,
     usesLegacyOptions,
     legacyOptions,
@@ -163,14 +221,14 @@ export function loadInspectorConfig(options: LoadInspectorConfigOptions): Loaded
     const config = normalizeConfig(loaded)
     return {
       config,
-      source: path.relative(root, configFile).replaceAll(path.sep, '/'),
+      source: path.relative(root, configFile).split(path.sep).join('/'),
       diagnostics: [],
     }
   }
   catch (error) {
     return {
       config: { optimizer: {} },
-      source: path.relative(root, configFile).replaceAll(path.sep, '/'),
+      source: path.relative(root, configFile).split(path.sep).join('/'),
       diagnostics: [{ code: 'config-invalid', message: error instanceof Error ? error.message : String(error) }],
     }
   }
@@ -203,11 +261,17 @@ function normalizeConfig(value: unknown): InspectorConfig {
   const normalized: InspectorConfig = {
     optimizer: (config.optimizer && typeof config.optimizer === 'object' ? config.optimizer : {}) as OptimizerConfig,
   }
+  if (config.adapter !== undefined)
+    normalized.adapter = resolveConfigAdapter(config.adapter, 'adapter')
   if (config.source && typeof config.source === 'object') {
     normalized.source = config.source as Record<string, unknown>
   }
   if (config.analysis && typeof config.analysis === 'object') {
-    normalized.analysis = config.analysis as AnalysisConfig
+    const analysis = config.analysis as AnalysisConfig
+    normalized.analysis = {
+      ...analysis,
+      ...(analysis.adapter !== undefined ? { adapter: resolveConfigAdapter(analysis.adapter, 'analysis.adapter') } : {}),
+    }
   }
   if (config.mcp && typeof config.mcp === 'object')
     normalized.mcp = config.mcp as Partial<McpMutationSettings>
@@ -215,6 +279,16 @@ function normalizeConfig(value: unknown): InspectorConfig {
     normalized.bridge = config.bridge as Record<string, unknown>
   }
   return normalized
+}
+
+function resolveConfigAdapter(value: unknown, field: string): ProjectAdapter {
+  if (typeof value === 'string') {
+    const adapter = resolveBuiltInAdapter(value)
+    if (!adapter)
+      throw new Error(`Unknown ${field} ID "${value}". Available IDs: uniapp-vite, uniapp-webpack, taro1-webpack, taro2-webpack, taro3-webpack, wechat-native.`)
+    return adapter
+  }
+  throw new Error(`${field} must be a built-in adapter ID.`)
 }
 
 export function sanitizeConfigValue(value: unknown): unknown {

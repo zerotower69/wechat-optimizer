@@ -1,11 +1,11 @@
-import type { BridgeAuthorizationStatus, BridgeCapabilities, BridgeConnectionState, BridgeEvent, McpHeartbeatState, RouteConnectionError } from '@zero/wechat-optimizer-inspector/client'
+import type { BridgeAuthorizationStatus, BridgeCapabilities, BridgeConnectionState, BridgeEvent, McpHeartbeatState, RouteConnectionError } from '@kaitow/wechat-optimizer-inspector/client'
 import type { AuthorizationStorage } from './authorization-session'
 import {
 
   RemoteInspectorApp,
 
   toRouteError,
-} from '@zero/wechat-optimizer-inspector/client'
+} from '@kaitow/wechat-optimizer-inspector/client'
 import { reactive } from 'vue'
 import { clearAuthorizationSession, loadAuthorizationSession, saveAuthorizationSession } from './authorization-session'
 

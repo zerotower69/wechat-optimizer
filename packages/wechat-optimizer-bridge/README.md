@@ -1,4 +1,4 @@
-# @zero/wechat-optimizer-bridge
+# @kaitow/wechat-optimizer-bridge
 
 > [!TIP]
 > 本地 Bridge：HTTP + WebSocket 服务，负责项目授权、源码读取、实时报告事件和本地编辑器打开。只监听本地地址。
@@ -13,7 +13,7 @@ npx wechat-inspector run --project-root /path/to/mini-program --host 127.0.0.1 -
 
 ## 托管 Inspector UI
 
-Bridge 默认同源托管 `@zero/wechat-optimizer-inspector-web` 的构建产物（Vue 3 + vue-router + TSX 前端）：
+Bridge 默认同源托管 `@kaitow/wechat-optimizer-inspector-web` 的构建产物（Vue 3 + vue-router + TSX 前端）：
 
 - 启动后直接访问 `http://127.0.0.1:4173/` 即可打开在线 Inspector UI；未构建 web 包时终端会提示构建命令。
 - 非 `/api/`、非 `/source` 的 GET 请求走静态资源服务，未知路径回退到 `index.html`（SPA history 路由）。

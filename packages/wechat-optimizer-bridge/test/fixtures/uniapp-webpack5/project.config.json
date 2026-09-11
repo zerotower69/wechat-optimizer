@@ -1,0 +1,4 @@
+{
+  "appid": "wx-fixture-webpack5",
+  "miniprogramRoot": "dist/build/mp-weixin"
+}

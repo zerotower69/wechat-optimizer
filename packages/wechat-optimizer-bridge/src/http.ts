@@ -1,4 +1,4 @@
-import type { NormalizedStrategyDecision, OptimizerReports, WechatSizeAnalysis } from '@zero/wechat-optimizer-core'
+import type { AnalysisPlan, FetchLike, NormalizedStrategyDecision, OptimizerReports, ProjectNodeRuntime, WechatSizeAnalysis } from '@kaitow/wechat-optimizer-core'
 import type { EventEmitter } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AnalysisManager } from './analysis-orchestrator'
@@ -9,9 +9,10 @@ import { Buffer } from 'node:buffer'
 import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createDiagnostics, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readMcpHeartbeatStatus, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@zero/wechat-optimizer-core'
+import { createDiagnostics, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readMcpHeartbeatStatus, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@kaitow/wechat-optimizer-core'
 import { DependencyService, DependencyServiceError } from './dependency-service'
 import { EditorOpenError, openInEditor } from './editor'
+import { configureNodeRuntime, inspectNodeRuntime, NodeRuntimeServiceError } from './node-runtime-service'
 import { ensureInspectorConfig, inspectArtifactPreview, inspectProject } from './project-inspection'
 import { serveWebAsset } from './web'
 
@@ -25,7 +26,7 @@ export interface BridgeHttpOptions {
   web?: { distDir: string }
   analysis?: AnalysisManager
   mutation?: { allowMutations?: boolean }
-  dependency?: { allowInstall?: boolean, fetch?: typeof globalThis.fetch, registryUrl?: string, run?: DependencyInstallRunner }
+  dependency?: { allowInstall?: boolean, fetch?: FetchLike, registryUrl?: string, run?: DependencyInstallRunner }
   mcpState?: () => { status: 'available' | 'stale' | 'offline', lastSeenAt?: number }
 }
 
@@ -84,11 +85,16 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
       if (!requireAuthorization())
         return
       return readBody(request).then((body) => {
-        if (!isCurrentPlan(body))
-          return sendJson(response, 409, { error: 'plan-revision-conflict', revision: currentRevision() })
+        const inspection = inspectProject({ root: options.root })
+        const revision = revisionOf(inspection.plan)
+        const runtimeError = nodeRuntimeError(inspection.plan, inspection.nodeRuntime)
+        if (runtimeError)
+          return sendJson(response, 409, { error: 'node-runtime-unavailable', message: runtimeError, nodeRuntime: inspection.nodeRuntime })
+        if (body.revision !== revision || !sameJson(body.plan, inspection.plan))
+          return sendJson(response, 409, { error: 'plan-revision-conflict', revision })
         if (!options.analysis)
           return sendJson(response, 503, { error: 'analysis-unavailable' })
-        return sendJson(response, 202, { task: options.analysis.start(), revision: currentRevision() })
+        return sendJson(response, 202, { task: options.analysis.start(), revision })
       })
     }
     if (request.method === 'POST' && url.pathname === '/api/analysis/cancel') {
@@ -106,6 +112,9 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
       return readBody(request).then((body) => {
         const inspection = inspectProject({ root: options.root })
         const revision = revisionOf(inspection.plan)
+        const runtimeError = nodeRuntimeError(inspection.plan, inspection.nodeRuntime)
+        if (runtimeError)
+          return sendJson(response, 409, { error: 'node-runtime-unavailable', message: runtimeError, nodeRuntime: inspection.nodeRuntime })
         if (body.revision !== revision || !sameJson(body.plan, inspection.plan))
           return sendJson(response, 409, { error: 'plan-revision-conflict', revision })
         if (!options.analysis)
@@ -133,7 +142,33 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
     }
     if (request.method === 'GET' && url.pathname === '/api/project/inspect') {
       const inspection = inspectProject({ root: options.root })
-      return inspectArtifactPreview({ root: options.root, plan: inspection.plan }).then(preview => sendJson(response, 200, { project: inspection.project, adapter: inspection.adapter?.id, adapterSource: inspection.adapterSource, candidates: inspection.candidates.map(candidate => ({ id: candidate.id })), plan: inspection.plan, revision: revisionOf(inspection.plan), config: inspection.config.source, configPath: inspection.config.source ? path.resolve(options.root, inspection.config.source) : undefined, diagnostics: inspection.detectionDiagnostics, preview }))
+      return inspectArtifactPreview({ root: options.root, plan: inspection.plan }).then(preview => sendJson(response, 200, { project: inspection.project, adapter: inspection.adapter?.id, adapterSource: inspection.adapterSource, candidates: inspection.candidates.map(candidate => ({ id: candidate.id })), plan: inspection.plan, revision: revisionOf(inspection.plan), config: inspection.config.source, configPath: inspection.config.source ? path.resolve(options.root, inspection.config.source) : undefined, diagnostics: inspection.detectionDiagnostics, nodeRuntime: inspection.nodeRuntime, preview }))
+    }
+    if (request.method === 'GET' && url.pathname === '/api/project/node-runtime') {
+      if (!requireAuthorization())
+        return
+      return sendJson(response, 200, inspectNodeRuntime(options.root))
+    }
+    if (request.method === 'POST' && url.pathname === '/api/project/node-runtime') {
+      if (!requireAuthorization())
+        return
+      return readBody(request).then(async (body) => {
+        try {
+          const runtime = await configureNodeRuntime({
+            root: options.root,
+            version: typeof body.version === 'string' ? body.version : '',
+            install: body.install === true,
+          })
+          options.analysis?.markStale()
+          options.events?.emit('project.node-runtime.changed', { nodeRuntime: runtime, at: Date.now() })
+          return sendJson(response, 200, runtime)
+        }
+        catch (error) {
+          if (error instanceof NodeRuntimeServiceError)
+            return sendJson(response, 409, { error: error.code, message: error.message, nodeRuntime: inspectNodeRuntime(options.root) })
+          throw error
+        }
+      })
     }
     if (request.method === 'POST' && url.pathname === '/api/project/config') {
       if (!requireAuthorization())
@@ -328,6 +363,14 @@ function asWechatSizeAnalysis(value: unknown): WechatSizeAnalysis | undefined {
   return value && typeof value === 'object' ? value as WechatSizeAnalysis : undefined
 }
 
+function nodeRuntimeError(plan: AnalysisPlan | undefined, runtime: ProjectNodeRuntime): string | undefined {
+  if (plan?.metadata?.nodeRuntimeManager !== 'nvm' || runtime.status === 'ready')
+    return undefined
+  if (runtime.status === 'missing-nvm')
+    return `未检测到 NVM，无法使用项目要求的 Node ${runtime.requestedVersion ?? '版本'} 构建。请先安装 NVM，或在构建配置中重新检测。`
+  return `Node ${runtime.requestedVersion ?? '目标版本'} 尚未安装。请在构建配置中通过 NVM 安装后再分析。`
+}
+
 function resolveOpenLocation(root: string, body: Record<string, unknown>, allowRead?: readonly string[]) {
   if (typeof body.path === 'string' && body.path) {
     return { path: body.path, line: undefined as number | undefined, column: undefined as number | undefined }
@@ -379,7 +422,7 @@ function sanitizeLogs(logs: readonly unknown[]) {
   return logs.slice(-200).map((entry) => {
     const value = typeof entry === 'object' && entry ? { ...(entry as Record<string, unknown>) } : { message: String(entry) }
     if (typeof value.message === 'string')
-      value.message = value.message.slice(0, 4_000).replace(/(?:token|password|secret|privatekey|authorization|cookie)[^\s,;]+/gi, '$1=[REDACTED]').replace(/\/(?:Users|home|private)\/\S+/g, '[PROJECT_PATH]')
+      value.message = value.message.slice(0, 4_000).replace(/((?:token|password|secret|privatekey|authorization|cookie)\s*[=:]\s*)[^\s,;]+/gi, '$1[REDACTED]').replace(/\/(?:Users|home|private)\/\S+/g, '[PROJECT_PATH]')
     return value
   })
 }
@@ -390,7 +433,7 @@ function toNumber(value: string | null) {
   return value && Number.isFinite(Number(value)) ? Number(value) : undefined
 }
 function isAllowedOrigin(origin: string, patterns: readonly string[]) {
-  return patterns.some(pattern => new RegExp(`^${pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').replaceAll('*', '.*')}$`).test(origin))
+  return patterns.some(pattern => new RegExp(`^${pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').split('*').join('.*')}$`).test(origin))
 }
 async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []

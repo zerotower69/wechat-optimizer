@@ -8,7 +8,7 @@ import path from 'node:path'
 import { logger } from '../common/Logger'
 import { EXTNAME_JS_RE, getRootDir, getUniInputDir, getUniOutputDir } from '../constants'
 import { moduleIdProcessor as _moduleIdProcessor, normalizePath } from '../utils'
-import { analyzeNodeModulesStrategyImporters, applySubpackageOverlay, buildArtifactDependencyGraphSnapshot, checkSubpackageSourceConvention, createExperimentalReplicationPolicy, createMainSharedMatcher, createNodeModulesRelocationPlan, createNodeModulesStrategyContext, createStaticDependencyGraph, createSubpackageRegistry, detectPackageManager, emitOptimizationReports, getNodeModulePackage, isSubpackageVendorChunk, normalizeNodeModulesStrategies, parseManifestJsonOnce, parseMiniProgramPagesJson, relocateNodeModulesPackages, resolveNodeModulesStrategy } from '../utils/uniapp'
+import { analyzeNodeModulesStrategyImporters, applySubpackageOverlay, buildArtifactDependencyGraphSnapshot, checkSubpackageSourceConvention, createExperimentalReplicationPolicy, createMainSharedMatcher, createNodeModulesRelocationPlan, createNodeModulesStrategyContext, createStaticDependencyGraph, createSubpackageRegistry, detectPackageManager, emitOptimizationReports, getNodeModulePackage, isSubpackageVendorChunk, normalizeArtifactGroups, normalizeNodeModulesStrategies, parseManifestJsonOnce, parseMiniProgramPagesJson, relocateArtifactGroups, relocateNodeModulesPackages, resolveNodeModulesStrategy } from '../utils/uniapp'
 
 /**
  * ### uniapp 分包优化插件
@@ -26,6 +26,7 @@ export function SubPackagesOptimization(
     mainPackage,
     chunkPriority,
     dependencies,
+    artifacts,
     report,
   } = options
 
@@ -574,6 +575,18 @@ export function SubPackagesOptimization(
         const targetRoots = [...subpackages].join(', ')
         const state = fs.existsSync(mainCopyPath) ? 'retained main copy' : 'main copy missing after relocation'
         logger.warn(`[optimization][experimental][replicate] ${packageName}: ${state}; copied to ${targetRoots}`, !enableLogger)
+      }
+
+      const artifactGroups = normalizeArtifactGroups(artifacts).map(group => ({
+        ...group,
+        subpackage: resolveSubpackageGroup(group.id, group.subpackage),
+      }))
+      if (artifactGroups.length > 0) {
+        const result = relocateArtifactGroups(getUniOutputDir(), artifactGroups)
+        logger.info(
+          `[optimization][moved] artifacts relocated=${result.moved} filesRewritten=${result.filesRewritten}`,
+          !enableLogger,
+        )
       }
 
       const records = subpackageRegistry.records()

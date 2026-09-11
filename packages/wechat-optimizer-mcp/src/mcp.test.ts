@@ -1,4 +1,4 @@
-import type { EditorSpawn } from '@zero/wechat-optimizer-core'
+import type { EditorSpawn } from '@kaitow/wechat-optimizer-core'
 import type { OptimizerMcpServerOptions } from './server'
 import fs from 'node:fs'
 import os from 'node:os'

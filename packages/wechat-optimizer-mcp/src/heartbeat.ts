@@ -1,5 +1,5 @@
 import process from 'node:process'
-import { MCP_HEARTBEAT_INTERVAL, removeMcpHeartbeat, writeMcpHeartbeat } from '@zero/wechat-optimizer-core'
+import { MCP_HEARTBEAT_INTERVAL, removeMcpHeartbeat, writeMcpHeartbeat } from '@kaitow/wechat-optimizer-core'
 
 export interface McpHeartbeatHandle {
   stop: () => void
