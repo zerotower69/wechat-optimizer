@@ -113,4 +113,19 @@ describe('artifact dependency graph', () => {
       expect.objectContaining({ source: 'static/wxs/format.wxs', target: 'static/wxs/shared.wxs', referenceType: 'wxs-import' }),
     ]))
   })
+
+  it('keeps plugin and ext references as external nodes', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-artifact-external-'))
+    temporaryDirectories.push(distDir)
+    writeFile(distDir, 'pages/index.js', 'require("plugin://analytics"); require("ext://shared")')
+
+    const snapshot = buildArtifactDependencyGraphSnapshot(distDir)
+    expect(snapshot.nodes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'external:plugin://analytics', scope: 'external' }),
+      expect.objectContaining({ id: 'external:ext://shared', scope: 'external' }),
+    ]))
+    expect(snapshot.diagnostics).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'missing-relative-reference' }),
+    ]))
+  })
 })

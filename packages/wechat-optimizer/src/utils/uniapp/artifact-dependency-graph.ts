@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-export type ArtifactDependencyScope = 'main' | 'subpackage' | 'node-modules'
-export type ArtifactDependencyReferenceType = 'require' | 'dynamic-import' | 'using-component' | 'template-import' | 'style-import' | 'wxs-import'
+export type ArtifactDependencyScope = 'main' | 'subpackage' | 'node-modules' | 'external'
+export type ArtifactDependencyReferenceType = 'require' | 'dynamic-import' | 'using-component' | 'template-import' | 'style-import' | 'wxs-import' | 'plugin-reference' | 'external-reference'
 
 export interface ArtifactDependencyNode {
   readonly id: string
@@ -204,7 +204,15 @@ function addArtifactReference(
   filesByPath: ReadonlyMap<string, ArtifactFile>,
   links: ArtifactDependencyLink[],
   diagnostics: ArtifactDependencyDiagnostic[],
+  nodes: ArtifactDependencyNode[],
 ) {
+  if (request.startsWith('plugin://') || request.startsWith('ext://')) {
+    const externalId = `external:${request}`
+    if (!nodes.some(node => node.id === externalId))
+      nodes.push({ id: externalId, scope: 'external', extension: '' })
+    links.push({ source: sourceFile.relativePath, target: externalId, type, referenceType: request.startsWith('plugin://') ? 'plugin-reference' : 'external-reference', request })
+    return
+  }
   if (!request.startsWith('.')) {
     return
   }
@@ -304,13 +312,14 @@ function collectStaticReferences(file: ArtifactFile) {
 export function buildArtifactDependencyGraphSnapshot(distDir: string): ArtifactDependencyGraphSnapshot {
   const subpackageRoots = readSubpackageRoots(distDir)
   const files = collectArtifactFiles(distDir, subpackageRoots)
+  const nodes = files.map(file => file.node)
   const filesByPath = new Map(files.map(file => [path.normalize(file.absolutePath), file]))
   const links: ArtifactDependencyLink[] = []
   const diagnostics: ArtifactDependencyDiagnostic[] = []
 
   for (const file of files) {
     for (const reference of collectStaticReferences(file)) {
-      addArtifactReference(file, reference.request, reference.type, reference.referenceType, filesByPath, links, diagnostics)
+      addArtifactReference(file, reference.request, reference.type, reference.referenceType, filesByPath, links, diagnostics, nodes)
     }
   }
 
@@ -319,7 +328,7 @@ export function buildArtifactDependencyGraphSnapshot(distDir: string): ArtifactD
   return {
     schemaVersion: 1,
     stage: 'final',
-    nodes: files.map(file => file.node),
+    nodes,
     links: [...new Map(links.map(link => [`${link.type}:${link.referenceType}:${link.source}->${link.target}:${link.request}`, link])).values()],
     diagnostics,
     packagePaths: Object.fromEntries([...packagePaths.entries()].map(([name, packagePath]) => [name, toPosix(path.relative(distDir, packagePath))])),
