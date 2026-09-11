@@ -8,7 +8,7 @@ import path from 'node:path'
 import { logger } from '../common/Logger'
 import { EXTNAME_JS_RE, getRootDir, getUniInputDir, getUniOutputDir } from '../constants'
 import { moduleIdProcessor as _moduleIdProcessor, normalizePath } from '../utils'
-import { analyzeNodeModulesStrategyImporters, applySubpackageOverlay, buildArtifactDependencyGraphSnapshot, checkSubpackageSourceConvention, createExperimentalReplicationPolicy, createMainSharedMatcher, createNodeModulesRelocationPlan, createNodeModulesStrategyContext, createStaticDependencyGraph, createSubpackageRegistry, detectPackageManager, emitOptimizationReports, getNodeModulePackage, isSubpackageVendorChunk, normalizeArtifactGroups, normalizeNodeModulesStrategies, parseManifestJsonOnce, parseMiniProgramPagesJson, relocateArtifactGroups, relocateNodeModulesPackages, resolveNodeModulesStrategy } from '../utils/uniapp'
+import { analyzeNodeModulesStrategyImporters, applySubpackageOverlay, buildArtifactDependencyGraphSnapshot, checkSubpackageSourceConvention, createExperimentalReplicationPolicy, createMainSharedMatcher, createNodeModulesRelocationPlan, createNodeModulesStrategyContext, createStaticDependencyGraph, createSubpackageRegistry, detectPackageManager, emitOptimizationReports, getNodeModulePackage, isSubpackageVendorChunk, normalizeArtifactGroups, normalizeNodeModulesStrategies, parseManifestJsonOnce, parseMiniProgramPagesJson, parseVirtualModule, relocateArtifactGroups, relocateNodeModulesPackages, resolveNodeModulesStrategy } from '../utils/uniapp'
 
 /**
  * ### uniapp 分包优化插件
@@ -103,6 +103,23 @@ export function SubPackagesOptimization(
     return _moduleIdProcessor(id, getUniInputDir(), removeQuery)
   }
   const classifyModule = (id: string, normalizedId: string) => {
+    const virtual = parseVirtualModule(id).descriptor
+    if (virtual) {
+      const virtualRoot = virtual.independentRoot ? `${virtual.independentRoot.replace(/\/$/, '')}/` : undefined
+      if (virtualRoot) {
+        return {
+          scope: 'subpackage' as const,
+          subpackageRoot: virtualRoot,
+          isVirtual: true as const,
+          virtualType: virtual.type,
+        }
+      }
+      return {
+        scope: 'main' as const,
+        isVirtual: true as const,
+        virtualType: virtual.type,
+      }
+    }
     const subpackageRoot = [...normalSubPackageRoots].find(root => normalizedId.indexOf(root) === 0)
     if (subpackageRoot) {
       return { scope: 'subpackage' as const, subpackageRoot, isVirtual: false as const }
