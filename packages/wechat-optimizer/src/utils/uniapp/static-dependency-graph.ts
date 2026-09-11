@@ -2,6 +2,7 @@ import type { SourceDependencyGraph } from '@kaitow/wechat-optimizer-core'
 import type { ManualChunkMeta } from '../../type'
 import type { PackageManagerDetection } from './package-manager'
 import { createHash } from 'node:crypto'
+import { parseVirtualModule } from './virtual'
 
 export type StaticDependencyScope = 'main' | 'subpackage' | 'node-modules'
 export type StaticDependencyLinkType = 'static' | 'dynamic'
@@ -277,26 +278,31 @@ export function createStaticDependencyGraph(
 }
 
 export function toSourceDependencyGraph(snapshot: StaticDependencyGraphSnapshot): SourceDependencyGraph {
-  const nodes = snapshot.nodes.map(node => ({
-    id: node.id,
-    kind: node.isVirtual ? 'virtual-module' : node.scope === 'node-modules' ? 'npm-package-module' : 'source-file',
-    name: node.normalizedId,
-    scope: node.scope,
-    source: node.normalizedId,
-    packageName: node.nodeModulePackage,
-    metadata: {
-      isEntry: node.isEntry,
-      subpackageRoot: node.subpackageRoot,
-      virtualType: node.virtualType,
-    },
-  }))
+  const nodes = snapshot.nodes.map((node) => {
+    const virtual = node.isVirtual ? parseVirtualModule(node.id).descriptor : undefined
+    return {
+      id: node.id,
+      kind: virtual?.type ?? (node.scope === 'node-modules' ? 'npm-package-module' : 'source-file'),
+      name: virtual?.filepath ?? node.normalizedId,
+      scope: node.scope,
+      source: virtual?.filepath ?? node.normalizedId,
+      packageName: node.nodeModulePackage,
+      metadata: {
+        isEntry: node.isEntry,
+        subpackageRoot: virtual?.independentRoot ?? node.subpackageRoot,
+        virtualType: virtual?.type ?? node.virtualType,
+        virtualProtocol: virtual?.protocol,
+        independent: !!virtual?.independentRoot,
+      },
+    }
+  }).sort((left, right) => left.id.localeCompare(right.id))
   const relations = snapshot.links.map(link => ({
     id: `${link.type}:${link.source}->${link.target}`,
     kind: link.type === 'dynamic' ? 'dynamic-import' : 'static-import',
     sourceId: link.source,
     targetId: link.target,
     dynamic: link.type === 'dynamic',
-  }))
+  })).sort((left, right) => left.id.localeCompare(right.id))
   const fingerprint = createHash('sha256').update(JSON.stringify({ nodes, relations })).digest('hex')
   return {
     schemaVersion: 1,
