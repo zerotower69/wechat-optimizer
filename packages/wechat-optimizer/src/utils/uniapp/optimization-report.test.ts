@@ -55,4 +55,28 @@ describe('emitOptimizationReports', () => {
     })
     expect(JSON.parse(fs.readFileSync(path.join(rootDir, 'node_modules/.cache/zero-wechat-optimizer/dependency-graph.artifact.json'), 'utf8'))).toEqual(artifact)
   })
+
+  it('emits and writes provenance when supplied by the build pipeline', () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'optimizer-provenance-report-'))
+    const provenance = {
+      schemaVersion: 1,
+      graphRef: 'layered:after',
+      fingerprint: 'fp-provenance',
+      relations: [],
+      coverage: {
+        sourceToBundle: { exact: 1, derived: 0, unresolved: 0 },
+        bundleToArtifact: { exact: 1, derived: 0, unresolved: 0 },
+        sourceToArtifact: { exact: 1, derived: 0, unresolved: 0 },
+      },
+    } as const
+    let callbackValue: unknown
+    emitOptimizationReports({
+      rootDir,
+      options: { graph: { artifact: true }, onProvenance: (value) => { callbackValue = value } },
+      provenance,
+      decisions: [],
+    })
+    expect(callbackValue).toEqual(provenance)
+    expect(JSON.parse(fs.readFileSync(path.join(rootDir, 'node_modules/.cache/zero-wechat-optimizer/dependency-provenance.json'), 'utf8'))).toEqual(provenance)
+  })
 })
