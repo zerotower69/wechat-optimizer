@@ -30,3 +30,24 @@ export interface LayeredGraphSummary {
   diagnosticsCount: number
   coverage?: Readonly<Record<string, number>>
 }
+
+export const LAYERED_GRAPH_QUERY_LIMITS = {
+  maxNodes: 500,
+  maxRelations: 1000,
+  maxDepth: 10,
+} as const
+
+export function normalizeLayeredGraphQuery(input: LayeredGraphQueryInput = {}): Required<Pick<LayeredGraphQueryInput, 'depth' | 'maxNodes' | 'maxRelations'>> & Omit<LayeredGraphQueryInput, 'depth' | 'maxNodes' | 'maxRelations'> {
+  return {
+    ...input,
+    depth: clampInteger(input.depth, 1, LAYERED_GRAPH_QUERY_LIMITS.maxDepth, 3),
+    maxNodes: clampInteger(input.maxNodes, 1, LAYERED_GRAPH_QUERY_LIMITS.maxNodes, LAYERED_GRAPH_QUERY_LIMITS.maxNodes),
+    maxRelations: clampInteger(input.maxRelations, 1, LAYERED_GRAPH_QUERY_LIMITS.maxRelations, LAYERED_GRAPH_QUERY_LIMITS.maxRelations),
+  }
+}
+
+function clampInteger(value: number | undefined, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value))
+    return fallback
+  return Math.min(max, Math.max(min, Math.trunc(value!)))
+}
