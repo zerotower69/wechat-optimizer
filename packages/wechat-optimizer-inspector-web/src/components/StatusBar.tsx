@@ -46,7 +46,6 @@ export default defineComponent({
               {hasUnlockedAnalysis(analysis.state.status) && <RouterLink to="/">总览</RouterLink>}
               {hasUnlockedAnalysis(analysis.state.status) && <RouterLink to="/analysis">Graph 分析</RouterLink>}
               <RouterLink to="/dependencies">依赖管理</RouterLink>
-              <RouterLink to="/settings">构建配置</RouterLink>
             </nav>
           )}
           <span class="spacer" />

@@ -24,7 +24,6 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
       { path: '/loading', name: 'loading', component: LoadingView, meta: { title: '分析中' } },
       { path: '/analysis', name: 'analysis', component: AnalysisView, meta: { title: '分析', requiresFresh: true } },
       { path: '/dependencies', name: 'dependencies', component: DependenciesView, meta: { title: '依赖管理' } },
-      { path: '/settings', name: 'settings', component: () => import('./pages/SettingsView'), meta: { title: '构建配置' } },
       { path: '/error', name: 'error', component: ErrorView, meta: { title: '连接异常' } },
       { path: '/:pathMatch(.*)*', redirect: '/' },
     ],
