@@ -1,5 +1,4 @@
 import type { FetchLike, McpHeartbeatState } from '@kaitow/wechat-optimizer-core'
-import { nodeFetch } from '@kaitow/wechat-optimizer-core'
 
 export type { McpHeartbeatState } from '@kaitow/wechat-optimizer-core'
 
@@ -150,7 +149,11 @@ export class BridgeClient {
   constructor(options: BridgeClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? 'http://127.0.0.1:4173').replace(/\/$/, '')
     this.token = options.token
-    this.fetcher = options.fetch ?? (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : nodeFetch)
+    this.fetcher = options.fetch ?? (() => {
+      if (typeof globalThis.fetch !== 'function')
+        throw new Error('A fetch implementation is required in this environment.')
+      return globalThis.fetch.bind(globalThis)
+    })()
     this.reconnectDelays = options.reconnectDelays ?? DEFAULT_RECONNECT_DELAYS
     this.webSocketFactory = options.webSocketFactory ?? ((url: string) => new WebSocket(url) as unknown as BridgeWebSocketLike)
     this.onEvent = options.onEvent
