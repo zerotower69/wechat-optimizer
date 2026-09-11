@@ -79,13 +79,13 @@ it('notifies live update listeners with change summaries only', async () => {
     await app.connect()
     fs.writeFileSync(path.join(root, 'node_modules/.cache/zero-wechat-optimizer/dependency-graph.after.json'), '{}')
     const started = Date.now()
-    while (!events.some(event => event.type === 'report.updated')) {
+    while (!events.some(event => event.type === 'report.updated' && event.file.endsWith('dependency-graph.after.json'))) {
       // 只断言事件送达，不断言时延；workspace 全量并发测试时 fs.watch 事件可能明显变慢。
       if (Date.now() - started > 10_000)
         throw new Error('Timed out waiting for the live update')
       await new Promise(resolve => setTimeout(resolve, 5))
     }
-    const event = events.find(value => value.type === 'report.updated')
+    const event = events.find(value => value.type === 'report.updated' && value.file.endsWith('dependency-graph.after.json'))
     expect(event?.file).toBe('node_modules/.cache/zero-wechat-optimizer/dependency-graph.after.json')
   }
   finally {
