@@ -8,7 +8,7 @@ import path from 'node:path'
 import { logger } from '../common/Logger'
 import { EXTNAME_JS_RE, getRootDir, getUniInputDir, getUniOutputDir } from '../constants'
 import { moduleIdProcessor as _moduleIdProcessor, normalizePath } from '../utils'
-import { analyzeNodeModulesStrategyImporters, applySubpackageOverlay, buildArtifactDependencyGraphSnapshot, checkSubpackageSourceConvention, createExperimentalReplicationPolicy, createMainSharedMatcher, createNodeModulesRelocationPlan, createNodeModulesStrategyContext, createStaticDependencyGraph, createSubpackageRegistry, detectPackageManager, emitOptimizationReports, getNodeModulePackage, isSubpackageVendorChunk, normalizeArtifactGroups, normalizeNodeModulesStrategies, parseManifestJsonOnce, parseMiniProgramPagesJson, parseVirtualModule, relocateArtifactGroups, relocateNodeModulesPackages, resolveNodeModulesStrategy, toSourceDependencyGraph } from '../utils/uniapp'
+import { analyzeNodeModulesStrategyImporters, applySubpackageOverlay, buildArtifactDependencyGraphSnapshot, buildDependencyProvenanceReport, checkSubpackageSourceConvention, createExperimentalReplicationPolicy, createMainSharedMatcher, createNodeModulesRelocationPlan, createNodeModulesStrategyContext, createStaticDependencyGraph, createSubpackageRegistry, detectPackageManager, emitOptimizationReports, getNodeModulePackage, isSubpackageVendorChunk, normalizeArtifactGroups, normalizeNodeModulesStrategies, parseManifestJsonOnce, parseMiniProgramPagesJson, parseVirtualModule, relocateArtifactGroups, relocateNodeModulesPackages, resolveNodeModulesStrategy, toSourceDependencyGraph } from '../utils/uniapp'
 
 /**
  * ### uniapp 分包优化插件
@@ -650,11 +650,16 @@ export function SubPackagesOptimization(
         ...(planDependencyGraphSnapshot ? { plan: planDependencyGraphSnapshot } : {}),
         after: buildArtifactDependencyGraphSnapshot(getUniOutputDir()),
       }
+      const sourceGraph = beforeDependencyGraphSnapshot ? toSourceDependencyGraph(beforeDependencyGraphSnapshot) : undefined
+      const artifactGraph = stages.after
       emitOptimizationReports({
         rootDir: getRootDir(),
         options: report,
         graph: planDependencyGraphSnapshot,
-        sourceGraph: beforeDependencyGraphSnapshot ? toSourceDependencyGraph(beforeDependencyGraphSnapshot) : undefined,
+        sourceGraph,
+        provenance: sourceGraph && planDependencyGraphSnapshot && artifactGraph
+          ? buildDependencyProvenanceReport(sourceGraph, planDependencyGraphSnapshot, artifactGraph)
+          : undefined,
         stages,
         decisions: strategyDecisions,
       })

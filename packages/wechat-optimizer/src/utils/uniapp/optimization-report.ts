@@ -1,4 +1,4 @@
-import type { SourceDependencyGraph } from '@kaitow/wechat-optimizer-core'
+import type { DependencyProvenanceReport, SourceDependencyGraph } from '@kaitow/wechat-optimizer-core'
 import type { OptimizationGraphStages, ReportOptions, StrategyDecision } from '../../type'
 import type { StaticDependencyGraphSnapshot } from './static-dependency-graph'
 import fs from 'node:fs'
@@ -9,6 +9,7 @@ export interface OptimizationReportPayload {
   options: ReportOptions
   graph?: StaticDependencyGraphSnapshot
   sourceGraph?: SourceDependencyGraph
+  provenance?: DependencyProvenanceReport
   stages?: OptimizationGraphStages
   decisions: readonly StrategyDecision[]
 }
@@ -27,7 +28,7 @@ function writeJson(outputPath: string, value: unknown) {
 
 /** 将通用图快照和策略决策暴露给可视化或自定义构建报告。 */
 export function emitOptimizationReports(payload: OptimizationReportPayload) {
-  const { rootDir, options, graph, sourceGraph, stages, decisions } = payload
+  const { rootDir, options, graph, sourceGraph, provenance, stages, decisions } = payload
   if (sourceGraph) {
     options.onSourceGraph?.(sourceGraph)
     const sourcePath = resolveOutputPath(rootDir, options.graph?.source, 'dependency-graph.source.json')
@@ -40,6 +41,12 @@ export function emitOptimizationReports(payload: OptimizationReportPayload) {
     if (graphPath) {
       writeJson(graphPath, graph)
     }
+  }
+  if (provenance) {
+    options.onProvenance?.(provenance)
+    const provenancePath = resolveOutputPath(rootDir, options.graph?.artifact, 'dependency-provenance.json')
+    if (provenancePath)
+      writeJson(provenancePath, provenance)
   }
 
   if (stages?.after) {
