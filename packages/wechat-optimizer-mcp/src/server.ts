@@ -144,10 +144,13 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
       includeSourceMapping: z.boolean().optional(),
       maxNodes: z.number().optional(),
       maxRelations: z.number().optional(),
+      continuationToken: z.string().optional(),
     },
     annotations: READ_ONLY_ANNOTATIONS,
-  }, ({ stage, moduleId, packageName, subpackage, scope, linkType, includeSourceMapping, maxNodes, maxRelations }) => {
+  }, ({ stage, moduleId, packageName, subpackage, scope, linkType, includeSourceMapping, maxNodes, maxRelations, continuationToken }) => {
     const bounds = normalizeLayeredGraphQuery({ maxNodes, maxRelations })
+    const offset = continuationToken?.startsWith('offset:') ? Number.parseInt(continuationToken.slice(7), 10) : 0
+    const pageOffset = Number.isFinite(offset) && offset >= 0 ? offset : 0
     const normalized = getStage(loadReports(), stage) ?? emptyStage(stage)
     const hasFilter = Boolean(moduleId || packageName || subpackage || scope)
     const nodes = hasFilter ? filterStageNodes(normalized, { moduleId, packageName, subpackage, scope }) : normalized.nodes
@@ -158,8 +161,9 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
       return hasFilter ? nodeIds.has(link.source) && nodeIds.has(link.target) : true
     })
     const payloadNodes = includeSourceMapping ? mapSourceLocations(root, nodes, options.source?.allowRead) : nodes
-    const boundedNodes = payloadNodes.slice(0, bounds.maxNodes)
-    const boundedLinks = links.slice(0, bounds.maxRelations)
+    const boundedNodes = payloadNodes.slice(pageOffset, pageOffset + bounds.maxNodes)
+    const boundedLinks = links.slice(pageOffset, pageOffset + bounds.maxRelations)
+    const hasMore = pageOffset + bounds.maxNodes < payloadNodes.length || pageOffset + bounds.maxRelations < links.length
     return textResult({
       stage,
       summary: normalized.summary,
@@ -167,7 +171,8 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
       links: boundedLinks,
       totalNodes: payloadNodes.length,
       totalRelations: links.length,
-      truncated: boundedNodes.length < payloadNodes.length || boundedLinks.length < links.length,
+      truncated: hasMore,
+      continuationToken: hasMore ? `offset:${pageOffset + Math.max(bounds.maxNodes, bounds.maxRelations)}` : undefined,
     })
   })
 
