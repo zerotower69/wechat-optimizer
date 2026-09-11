@@ -11,6 +11,7 @@ import {
   findCrossSubpackageReferences,
   loadInspectorConfig,
   loadOptimizerReports,
+  normalizeLayeredGraphQuery,
   normalizeStrategyDecision,
   openInEditor,
   readProjectManifest,
@@ -141,9 +142,12 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
       scope: z.string().optional(),
       linkType: z.string().optional(),
       includeSourceMapping: z.boolean().optional(),
+      maxNodes: z.number().optional(),
+      maxRelations: z.number().optional(),
     },
     annotations: READ_ONLY_ANNOTATIONS,
-  }, ({ stage, moduleId, packageName, subpackage, scope, linkType, includeSourceMapping }) => {
+  }, ({ stage, moduleId, packageName, subpackage, scope, linkType, includeSourceMapping, maxNodes, maxRelations }) => {
+    const bounds = normalizeLayeredGraphQuery({ maxNodes, maxRelations })
     const normalized = getStage(loadReports(), stage) ?? emptyStage(stage)
     const hasFilter = Boolean(moduleId || packageName || subpackage || scope)
     const nodes = hasFilter ? filterStageNodes(normalized, { moduleId, packageName, subpackage, scope }) : normalized.nodes
@@ -154,7 +158,17 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
       return hasFilter ? nodeIds.has(link.source) && nodeIds.has(link.target) : true
     })
     const payloadNodes = includeSourceMapping ? mapSourceLocations(root, nodes, options.source?.allowRead) : nodes
-    return textResult({ stage, summary: normalized.summary, nodes: payloadNodes, links })
+    const boundedNodes = payloadNodes.slice(0, bounds.maxNodes)
+    const boundedLinks = links.slice(0, bounds.maxRelations)
+    return textResult({
+      stage,
+      summary: normalized.summary,
+      nodes: boundedNodes,
+      links: boundedLinks,
+      totalNodes: payloadNodes.length,
+      totalRelations: links.length,
+      truncated: boundedNodes.length < payloadNodes.length || boundedLinks.length < links.length,
+    })
   })
 
   server.registerTool('compare_optimization_stages', {
