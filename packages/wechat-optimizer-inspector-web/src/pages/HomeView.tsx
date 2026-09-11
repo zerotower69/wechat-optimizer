@@ -3,7 +3,6 @@ import { loadHomeDashboard } from '@kaitow/wechat-optimizer-inspector/client'
 import { defineComponent, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import BudgetTable from '../components/BudgetTable'
-import BuildSettingsPanel from '../components/BuildSettingsPanel'
 import SizeImpactChart from '../components/SizeImpactChart'
 import SizeShareDonut from '../components/SizeShareDonut'
 import { formatBytes, formatDelta, formatPercent } from '../lib/format'
@@ -119,16 +118,17 @@ export default defineComponent({
             <SizeShareDonut comparison={comparison} />
           </section>
 
-          <section class="overview-meta-grid">
-            <BuildSettingsPanel />
-            <article class="meta-panel">
-              <div class="panel-heading">
-                <strong>analysis.budgets</strong>
-                <small>{configSnapshot?.source ?? 'default'}</small>
-              </div>
-              <BudgetTable comparison={comparison} budgets={configSnapshot?.budgets} measurement="official" />
-            </article>
-          </section>
+          {configSnapshot?.budgets && (
+            <section class="overview-meta-grid">
+              <article class="meta-panel">
+                <div class="panel-heading">
+                  <strong>包体预算</strong>
+                  <small>{configSnapshot.source ?? 'default'}</small>
+                </div>
+                <BudgetTable comparison={comparison} budgets={configSnapshot.budgets} measurement="official" />
+              </article>
+            </section>
+          )}
 
           <section class="overview-meta-grid">
             <article class="meta-panel">
