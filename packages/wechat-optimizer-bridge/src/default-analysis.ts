@@ -12,7 +12,7 @@ export async function createDefaultAnalysisManager(root: string): Promise<Analys
   return new AnalysisManager({
     root,
     adapter: inspection.adapter,
-    mode: process.env.WECHAT_OPTIMIZER_MODE === 'optimize' ? 'optimize' : 'analyze',
+    mode: process.env.WECHAT_OPTIMIZER_MODE === 'analyze' ? 'analyze' : 'optimize',
     fingerprint: createHash('sha256').update(JSON.stringify(inspection.plan ?? null)).digest('hex'),
     analyzer,
   })
