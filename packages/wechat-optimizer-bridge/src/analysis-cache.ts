@@ -9,6 +9,7 @@ export interface AnalysisCachePointer {
   taskId: string
   fingerprint: string
   publishedAt?: string
+  reportGeneratedAt?: string
 }
 
 export interface AnalysisCachePublishInput {
@@ -69,8 +70,20 @@ export class AnalysisCache {
       fsyncDirectory(temporaryDirectory)
       replaceRunDirectory(temporaryDirectory, runDirectory)
       fsyncDirectory(path.dirname(runDirectory))
-      const pointer = { taskId: input.taskId, fingerprint: input.fingerprint, publishedAt: new Date().toISOString() }
-      writeJsonAtomic(path.join(this.directory, 'current.json'), pointer)
+      const publishedAt = new Date().toISOString()
+      const reportGeneratedAt = readGeneratedAt(input.report)
+      const current = this.loadCurrent()
+      const pointer = {
+        taskId: input.taskId,
+        fingerprint: input.fingerprint,
+        publishedAt,
+        ...(reportGeneratedAt ? { reportGeneratedAt } : {}),
+      }
+      const shouldPromote = !current?.reportGeneratedAt
+        || !reportGeneratedAt
+        || reportGeneratedAt >= current.reportGeneratedAt
+      if (shouldPromote)
+        writeJsonAtomic(path.join(this.directory, 'current.json'), pointer)
       this.forcedStatus = undefined
       return pointer
     }
@@ -147,4 +160,11 @@ function readJson<T>(filename: string): T | undefined {
   catch {
     return undefined
   }
+}
+
+function readGeneratedAt(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object' || !('generatedAt' in value))
+    return undefined
+  const generatedAt = value.generatedAt
+  return typeof generatedAt === 'string' ? generatedAt : undefined
 }

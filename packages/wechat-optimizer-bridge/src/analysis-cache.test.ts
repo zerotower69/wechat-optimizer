@@ -78,4 +78,13 @@ describe('analysisCache', () => {
 
     expect(cache.getStatus().status).toBe('unknown')
   })
+
+  it('does not promote an older report over the current pointer', () => {
+    const cache = new AnalysisCache(createRoot())
+    cache.publish({ taskId: 'new', fingerprint: 'new-fp', report: { generatedAt: '2026-09-12T10:00:00.000Z' }, files: {} })
+    cache.publish({ taskId: 'old', fingerprint: 'old-fp', report: { generatedAt: '2026-09-12T09:00:00.000Z' }, files: {} })
+
+    expect(cache.loadCurrent()).toMatchObject({ taskId: 'new', fingerprint: 'new-fp' })
+    expect(fs.existsSync(path.join(cache.runDirectory('old'), 'analysis-report.json'))).toBe(true)
+  })
 })
