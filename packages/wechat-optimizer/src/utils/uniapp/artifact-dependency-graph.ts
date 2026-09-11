@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 export type ArtifactDependencyScope = 'main' | 'subpackage' | 'node-modules'
-export type ArtifactDependencyReferenceType = 'require' | 'dynamic-import' | 'using-component' | 'template-import' | 'style-import'
+export type ArtifactDependencyReferenceType = 'require' | 'dynamic-import' | 'using-component' | 'template-import' | 'style-import' | 'wxs-import'
 
 export interface ArtifactDependencyNode {
   readonly id: string
@@ -166,7 +166,7 @@ function classifyArtifactFile(relativePath: string, subpackageRoots: ReadonlySet
 
 function collectArtifactFiles(distDir: string, subpackageRoots: ReadonlySet<string>) {
   const files: ArtifactFile[] = []
-  for (const absolutePath of collectFiles(distDir, new Set(['.js', '.json', '.wxml', '.wxss']))) {
+  for (const absolutePath of collectFiles(distDir, new Set(['.js', '.json', '.wxml', '.wxss', '.wxs']))) {
     const relativePath = toPosix(path.relative(distDir, absolutePath))
     files.push({
       absolutePath,
@@ -289,6 +289,12 @@ function collectStaticReferences(file: ArtifactFile) {
   if (file.node.extension === '.wxss') {
     for (const match of content.matchAll(/@import\s+["']([^"']+)["']/g)) {
       references.push({ request: match[1], type: 'static', referenceType: 'style-import' })
+    }
+  }
+
+  if (file.node.extension === '.wxs') {
+    for (const match of content.matchAll(/require\(\s*(['"])([^'"]+)\1\s*\)/g)) {
+      references.push({ request: match[2], type: 'static', referenceType: 'wxs-import' })
     }
   }
 

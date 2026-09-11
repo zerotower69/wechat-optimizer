@@ -98,4 +98,19 @@ describe('artifact dependency graph', () => {
       }),
     ]))
   })
+
+  it('scans WXS files and resolves their relative modules', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-artifact-wxs-'))
+    temporaryDirectories.push(distDir)
+    writeFile(distDir, 'static/wxs/format.wxs', 'module.exports = require("./shared.wxs")')
+    writeFile(distDir, 'static/wxs/shared.wxs', 'module.exports = {}')
+
+    const snapshot = buildArtifactDependencyGraphSnapshot(distDir)
+    expect(snapshot.nodes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'static/wxs/format.wxs', extension: '.wxs' }),
+    ]))
+    expect(snapshot.links).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: 'static/wxs/format.wxs', target: 'static/wxs/shared.wxs', referenceType: 'wxs-import' }),
+    ]))
+  })
 })
