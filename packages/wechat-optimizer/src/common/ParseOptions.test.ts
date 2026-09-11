@@ -35,7 +35,7 @@ describe('parseOptions', () => {
     expect(parse.optimizer.dependencies.strategy).toBe(strategy)
     expect(parse.optimizer.mainPackage).toEqual({ modules: ['hooks/useBindPhoneGuide.ts'], dependencies: ['@scope/shared'] })
     expect(parse.optimizer.experimental.copyToSubpackages).toEqual(['@scope/feature'])
-    expect(parse.optimizer.report.graph).toEqual({ before: true, plan: true, after: true })
+    expect(parse.optimizer.report.graph).toEqual({ source: false, before: true, plan: true, after: true })
   })
 
   it('keeps legacy feature switches as a fallback', () => {

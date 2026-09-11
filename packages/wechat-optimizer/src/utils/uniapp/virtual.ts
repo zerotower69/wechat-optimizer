@@ -24,7 +24,7 @@ function stripVirtualDecorations(id: string): string {
 }
 
 function normalizePathValue(value: string): string {
-  return value.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/+/g, '/')
+  return value.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/')
 }
 
 function decodePayload(payload: string): string {

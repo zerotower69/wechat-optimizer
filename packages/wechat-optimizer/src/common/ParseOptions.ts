@@ -51,12 +51,14 @@ export class ParseOptions {
       },
       report: {
         graph: {
+          source: origin.report?.graph?.source ?? false,
           before: origin.report?.graph?.before ?? false,
           plan: origin.report?.graph?.plan ?? false,
           after: origin.report?.graph?.after ?? false,
         },
         decisions: origin.report?.decisions ?? false,
         onGraph: origin.report?.onGraph ?? (() => {}),
+        onSourceGraph: origin.report?.onSourceGraph ?? (() => {}),
         onGraphStages: origin.report?.onGraphStages ?? (() => {}),
         onDecisions: origin.report?.onDecisions ?? (() => {}),
       },

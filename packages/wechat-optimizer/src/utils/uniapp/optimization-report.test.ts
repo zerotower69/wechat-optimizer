@@ -23,4 +23,24 @@ describe('emitOptimizationReports', () => {
     expect(fs.existsSync(path.join(cache, 'dependency-graph.after.json'))).toBe(true)
     expect(fs.existsSync(path.join(cache, 'strategy-decisions.json'))).toBe(true)
   })
+
+  it('writes the optional source graph report without changing legacy stages', () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'optimizer-source-report-'))
+    directories.push(rootDir)
+    const sourceGraph = {
+      schemaVersion: 1 as const,
+      stage: 'before' as const,
+      nodes: [],
+      relations: [],
+      fingerprint: 'fixture',
+      diagnostics: [],
+    }
+    emitOptimizationReports({
+      rootDir,
+      options: { graph: { source: true } },
+      sourceGraph,
+      decisions: [],
+    })
+    expect(JSON.parse(fs.readFileSync(path.join(rootDir, 'node_modules/.cache/zero-wechat-optimizer/dependency-graph.source.json'), 'utf8'))).toEqual(sourceGraph)
+  })
 })

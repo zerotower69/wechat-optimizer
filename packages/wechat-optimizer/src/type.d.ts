@@ -1,3 +1,4 @@
+import type { SourceDependencyGraph } from '@kaitow/wechat-optimizer-core'
 import type { BuildOptions, IndexHtmlTransformContext, ModuleNode, Plugin, splitVendorChunk } from 'vite'
 import type { ArtifactDependencyGraphSnapshot } from './utils/uniapp/artifact-dependency-graph'
 import type { PackageManagerDetection } from './utils/uniapp/package-manager'
@@ -149,12 +150,14 @@ export interface StrategyOptions {
 
 export interface ReportOptions {
   graph?: {
+    source?: boolean
     before?: boolean
     plan?: boolean
     after?: boolean
   }
   decisions?: boolean
   onGraph?: (snapshot: StaticDependencyGraphSnapshot) => void
+  onSourceGraph?: (snapshot: SourceDependencyGraph) => void
   onGraphStages?: (stages: OptimizationGraphStages) => void
   onDecisions?: (decisions: readonly StrategyDecision[]) => void
 }

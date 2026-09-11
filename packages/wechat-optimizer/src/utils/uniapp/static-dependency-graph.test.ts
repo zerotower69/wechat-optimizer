@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createStaticDependencyGraph, getNodeModulePackage } from './static-dependency-graph'
+import { createStaticDependencyGraph, getNodeModulePackage, toSourceDependencyGraph } from './static-dependency-graph'
+import { virtualComponentPath } from './virtual'
 
 describe('staticDependencyGraph', () => {
   it('extracts the package name from nested pnpm node_modules paths', () => {
@@ -108,6 +109,23 @@ describe('staticDependencyGraph', () => {
           strategyName: 'example',
         },
       },
+    })
+  })
+
+  it('projects virtual modules to stable source metadata', () => {
+    const virtualId = virtualComponentPath('components/x-button/x-button.vue')
+    const graph = createStaticDependencyGraph({
+      getModuleIds: () => [virtualId],
+      getModuleInfo: () => ({ isEntry: true, importers: [], importedIds: [], dynamicallyImportedIds: [] }),
+    }, {
+      normalizeId: id => id,
+      classify: () => ({ scope: 'main', isVirtual: true, virtualType: 'component' }),
+    })
+    const source = toSourceDependencyGraph(graph.toSnapshot())
+    expect(source.nodes[0]).toMatchObject({
+      kind: 'component',
+      name: 'components/x-button/x-button.vue',
+      metadata: { virtualProtocol: 'uniapp-legacy', independent: false },
     })
   })
 })

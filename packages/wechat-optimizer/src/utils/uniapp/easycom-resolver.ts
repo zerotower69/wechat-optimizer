@@ -23,6 +23,11 @@ export interface EasycomResolution {
   }[]
 }
 
+interface EasycomDiagnostic {
+  kind: 'easycom-conflict' | 'easycom-unresolved'
+  message: string
+}
+
 interface EasycomConfig {
   autoscan?: boolean
   custom?: Record<string, string>
@@ -50,7 +55,7 @@ export class EasycomResolver {
     const candidates = custom
       ? [custom]
       : this.config.autoscan === false ? [] : this.resolveAutoscan(tag)
-    const diagnostics: EasycomResolution['diagnostics'] = []
+    const diagnostics: EasycomDiagnostic[] = []
     if (candidates.length > 1) {
       diagnostics.push({
         kind: 'easycom-conflict',

@@ -1,3 +1,4 @@
+import type { SourceDependencyGraph } from '@kaitow/wechat-optimizer-core'
 import type { OptimizationGraphStages, ReportOptions, StrategyDecision } from '../../type'
 import type { StaticDependencyGraphSnapshot } from './static-dependency-graph'
 import fs from 'node:fs'
@@ -7,6 +8,7 @@ export interface OptimizationReportPayload {
   rootDir: string
   options: ReportOptions
   graph?: StaticDependencyGraphSnapshot
+  sourceGraph?: SourceDependencyGraph
   stages?: OptimizationGraphStages
   decisions: readonly StrategyDecision[]
 }
@@ -25,7 +27,13 @@ function writeJson(outputPath: string, value: unknown) {
 
 /** 将通用图快照和策略决策暴露给可视化或自定义构建报告。 */
 export function emitOptimizationReports(payload: OptimizationReportPayload) {
-  const { rootDir, options, graph, stages, decisions } = payload
+  const { rootDir, options, graph, sourceGraph, stages, decisions } = payload
+  if (sourceGraph) {
+    options.onSourceGraph?.(sourceGraph)
+    const sourcePath = resolveOutputPath(rootDir, options.graph?.source, 'dependency-graph.source.json')
+    if (sourcePath)
+      writeJson(sourcePath, sourceGraph)
+  }
   if (graph) {
     options.onGraph?.(graph)
     const graphPath = resolveOutputPath(rootDir, options.graph?.plan, 'dependency-graph.plan.json')
