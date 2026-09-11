@@ -2,6 +2,7 @@ import type { AdapterDetection, AnalysisPlan, ProjectAdapter } from '../adapter'
 import type { AnalysisProject } from '../project'
 import fs from 'node:fs'
 import path from 'node:path'
+import process from 'node:process'
 
 function readJson(root: string, filename: string): Record<string, unknown> | undefined {
   try {
@@ -55,7 +56,7 @@ export const WechatNativeAdapter: ProjectAdapter = {
   createPlan(project: AnalysisProject): AnalysisPlan {
     const projectConfig = readJson(project.root, 'project.config.json')
     const miniprogramRoot = typeof projectConfig?.miniprogramRoot === 'string' && projectConfig.miniprogramRoot ? projectConfig.miniprogramRoot : '.'
-    const command = { executable: 'npm', args: ['run', 'build:baseline'], shell: false as const }
+    const command = { executable: process.platform === 'win32' ? 'npm.cmd' : 'npm', args: ['run', 'build:baseline'], shell: false as const }
     return {
       adapterId: 'wechat-native',
       adapterVersion: '1.0.0',
