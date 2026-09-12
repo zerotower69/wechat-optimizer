@@ -29,6 +29,7 @@
   "files": [
     "LICENSE",
     "README.md",
+    "CHANGELOG.md",
     "dist"
   ],
   "publishConfig": {
@@ -44,10 +45,10 @@
     "prepublishOnly": "pnpm run build && pnpm run test"
   },
   "dependencies": {
-    "@kaitow/wechat-artifact-analyzer": "1.0.0-alpha.2",
-    "@kaitow/wechat-optimizer-core": "1.0.0-alpha.2",
-    "@kaitow/wechat-optimizer-inspector-web": "1.0.0-alpha.2",
-    "@kaitow/wechat-optimizer-mcp": "1.0.0-alpha.2",
+    "@kaitow/wechat-artifact-analyzer": "workspace:*",
+    "@kaitow/wechat-optimizer-core": "workspace:*",
+    "@kaitow/wechat-optimizer-inspector-web": "workspace:*",
+    "@kaitow/wechat-optimizer-mcp": "workspace:*",
     "semver": "^7.8.5"
   },
   "devDependencies": {

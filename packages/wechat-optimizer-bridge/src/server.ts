@@ -3,6 +3,7 @@ import type { AnalysisManager } from './analysis-orchestrator'
 import type { AuthorizationOptions } from './auth'
 import type { EditorSpawn } from './editor'
 import type { BridgeHttpOptions } from './http'
+import type { BridgeStoragePaths } from './storage-paths'
 import type { ProjectWatcher } from './watcher'
 import { EventEmitter } from 'node:events'
 import { createServer } from 'node:http'
@@ -12,6 +13,7 @@ import { AuthorizationManager } from './auth'
 import { createDefaultAnalysisManager } from './default-analysis'
 import { createBridgeHttpHandler } from './http'
 import { startMcpHeartbeatMonitor } from './mcp-heartbeat-monitor'
+import { resolveBridgeStoragePaths } from './storage-paths'
 import { startProjectWatcher } from './watcher'
 import { resolveDefaultWebDistDir } from './web'
 import { attachBridgeWebSocket } from './websocket'
@@ -38,6 +40,7 @@ export interface BridgeServer {
   web?: { distDir: string }
   analysis?: AnalysisManager
   mcp?: { url: string }
+  storage: BridgeStoragePaths
   close: () => Promise<void>
 }
 
@@ -121,6 +124,7 @@ export async function startBridgeServer(options: StartBridgeOptions): Promise<Br
     web,
     analysis,
     mcp: mcpHandler ? { url: `http://${host}:${address.port}/mcp` } : undefined,
+    storage: resolveBridgeStoragePaths(),
     close: async () => {
       watcher?.close()
       mcpHeartbeatMonitor?.close()

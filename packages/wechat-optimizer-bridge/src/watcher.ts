@@ -78,12 +78,12 @@ export function startProjectWatcher(root: string, onEvent: (detail: ProjectWatch
     reportRefreshTimer = setTimeout(() => {
       reportRefreshTimer = undefined
       attachReportHierarchy(notify)
-    }, 20)
+    }, 100)
   }
 
   function classifyRootChange(filename?: string | null) {
     const name = filename?.toString()
-    if (name && CONFIG_PATTERN.test(name))
+    if (name && (CONFIG_PATTERN.test(name) || /^inspector\.config\..+\.(?:mjs|cjs|js|ts|json)$/.test(name)))
       emit('config.updated', root, name)
     if (name === 'package.json' || name === 'pages.json')
       emit('source.changed', root, name)

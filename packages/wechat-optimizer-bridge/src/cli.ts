@@ -1,10 +1,30 @@
 #!/usr/bin/env node
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import process from 'node:process'
+import { listProjects, registerProject, removeProject, resolveRegisteredProject, useProject } from './project-registry'
 import { startBridgeServer } from './server'
 
+const require = createRequire(import.meta.url)
+const packageVersion = require('../package.json').version as string
+
 function printUsage() {
-  console.log('Usage:\n  wechat-inspector run [--project-root <path>] [--host <host>] [--port <port>] [--allow-package-install]')
+  console.log(`Usage:
+  wechat-inspector web [options]
+  wechat-inspector run [options]              Alias of web
+  wechat-inspector project add <path>
+  wechat-inspector project list
+  wechat-inspector project use <projectId>
+  wechat-inspector project remove <projectId> --confirm
+
+Options:
+  --project <projectId>  Use a registered project
+  --project-root <path>  Mini Program project root (default: current directory)
+  --host <host>          Bind host (default: 127.0.0.1)
+  --port <port>          Bridge port (default: 4173)
+  --allow-package-install  Allow dependency installation during analysis
+  -h, --help             Show this help
+  -v, --version          Show version`)
 }
 
 function getOption(name: string): string | undefined {
@@ -13,7 +33,10 @@ function getOption(name: string): string | undefined {
 }
 
 async function run() {
-  const projectRoot = path.resolve(getOption('--project-root') ?? process.cwd())
+  const projectId = getOption('--project')
+  const projectRoot = projectId
+    ? resolveRegisteredProject(projectId).root
+    : path.resolve(getOption('--project-root') ?? process.cwd())
   const portValue = getOption('--port')
   const port = portValue === undefined ? 4173 : Number(portValue)
   if (!Number.isInteger(port) || port < 0 || port > 65_535)
@@ -60,13 +83,48 @@ async function run() {
   process.on('SIGTERM', shutdown)
 }
 
-if (process.argv[2] === 'run') {
-  run().catch((error) => {
+const command = process.argv[2]
+if (command === 'project') {
+  const action = process.argv[3]
+  try {
+    if (action === '--help' || action === '-h' || !action) {
+      console.log('Usage:\n  wechat-inspector project add <path>\n  wechat-inspector project list\n  wechat-inspector project use <projectId>\n  wechat-inspector project remove <projectId> --confirm')
+    }
+    else if (action === 'add') {
+      console.log(JSON.stringify(registerProject(process.argv[4] ?? ''), null, 2))
+    }
+    else if (action === 'list') {
+      console.table(listProjects())
+    }
+    else if (action === 'use') {
+      console.log(JSON.stringify(useProject(process.argv[4] ?? ''), null, 2))
+    }
+    else if (action === 'remove') {
+      console.log(JSON.stringify(removeProject(process.argv[4] ?? '', process.argv.includes('--confirm')), null, 2))
+    }
+    else {
+      throw new Error('Usage: wechat-inspector project add <path> | list | use <projectId>')
+    }
+  }
+  catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exit(1)
-  })
+  }
 }
-else {
-  printUsage()
-  process.exit(1)
-}
+else
+  if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    printUsage()
+  }
+  else if (process.argv.includes('--version') || process.argv.includes('-v')) {
+    console.log(packageVersion)
+  }
+  else if (command === 'web' || command === 'run') {
+    run().catch((error) => {
+      console.error(error instanceof Error ? error.message : String(error))
+      process.exit(1)
+    })
+  }
+  else {
+    printUsage()
+    process.exit(1)
+  }
