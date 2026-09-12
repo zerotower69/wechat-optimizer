@@ -13,6 +13,7 @@ import type {
 } from '@kaitow/wechat-optimizer-core'
 import type { ModuleIndex } from './module-index'
 import {
+  createLayeredGraphQueryService,
   createPackageSizeComparison,
   createVisualizationStage,
   findCrossSubpackageReferences,
@@ -54,15 +55,18 @@ export interface VisualizationModel {
   crossSubpackageReferences: CrossSubpackageReference[]
   wechat?: unknown
   sizeComparison?: PackageSizeComparison
+  layeredGraph: ReturnType<ReturnType<typeof createLayeredGraphQueryService>['summary']>
 }
 
 export function createVisualizationModel(reports: OptimizerReports): VisualizationModel {
+  const queryService = createLayeredGraphQueryService(reports)
   const stages: Partial<Record<OptimizerReportStage, VisualizationStage>> = {}
   const moduleIndexes: Partial<Record<OptimizerReportStage, ModuleIndex>> = {}
   for (const stage of ['before', 'plan', 'after'] as const) {
     const report = reports[stage]
     if (report) {
-      const visualizationStage = createVisualizationStage(report, stage)
+      const queried = queryService.query({ stage })
+      const visualizationStage = createVisualizationStage({ nodes: [...queried.nodes], links: [...queried.relations], diagnostics: [...queried.diagnostics] }, stage)
       stages[stage] = visualizationStage
       moduleIndexes[stage] = createModuleIndex(visualizationStage)
     }
@@ -76,5 +80,6 @@ export function createVisualizationModel(reports: OptimizerReports): Visualizati
     crossSubpackageReferences: findCrossSubpackageReferences(reports),
     wechat: reports.wechatAfter,
     sizeComparison: createPackageSizeComparison(reports),
+    layeredGraph: createLayeredGraphQueryService(reports).summary(),
   }
 }

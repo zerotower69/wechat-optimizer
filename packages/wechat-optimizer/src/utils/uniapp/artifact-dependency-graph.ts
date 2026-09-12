@@ -1,13 +1,15 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
 export type ArtifactDependencyScope = 'main' | 'subpackage' | 'node-modules' | 'external'
-export type ArtifactDependencyReferenceType = 'require' | 'dynamic-import' | 'using-component' | 'template-import' | 'style-import' | 'wxs-import' | 'plugin-reference' | 'external-reference'
+export type ArtifactDependencyReferenceType = 'require' | 'dynamic-import' | 'using-component' | 'template-import' | 'template-include' | 'style-import' | 'wxs-import' | 'plugin-reference' | 'external-reference'
 
 export interface ArtifactDependencyNode {
   readonly id: string
   readonly scope: ArtifactDependencyScope
   readonly subpackageRoot?: string
+  readonly independent?: boolean
   readonly nodeModulePackage?: string
   readonly extension: string
 }
@@ -21,12 +23,13 @@ export interface ArtifactDependencyLink {
 }
 
 export interface ArtifactDependencyDiagnostic {
-  readonly type: 'missing-relative-reference' | 'cross-subpackage-sync-reference' | 'dynamic-relative-reference'
+  readonly type: 'missing-relative-reference' | 'cross-subpackage-sync-reference' | 'dynamic-relative-reference' | 'unsupported-reference'
   readonly source: string
   readonly request: string
   readonly target?: string
   readonly referenceType: ArtifactDependencyReferenceType
   readonly message: string
+  readonly reason: 'target-not-found' | 'dynamic-reference' | 'cross-package-sync' | 'unsupported-scheme'
 }
 
 export interface ArtifactDependencyGraphSnapshot {
@@ -37,6 +40,7 @@ export interface ArtifactDependencyGraphSnapshot {
   readonly diagnostics: ArtifactDependencyDiagnostic[]
   readonly packagePaths: Record<string, string>
   readonly dependencies: Record<string, string[]>
+  readonly fingerprint: string
 }
 
 export interface ArtifactDependencyGraph {
@@ -100,23 +104,25 @@ function toPosix(value: string) {
 function readSubpackageRoots(distDir: string) {
   const appJsonPath = path.join(distDir, 'app.json')
   if (!fs.existsSync(appJsonPath)) {
-    return new Set<string>()
+    return new Map<string, boolean>()
   }
 
   try {
     const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8')) as {
-      subPackages?: Array<{ root?: unknown }>
-      subpackages?: Array<{ root?: unknown }>
+      subPackages?: Array<{ root?: unknown, independent?: unknown }>
+      subpackages?: Array<{ root?: unknown, independent?: unknown }>
     }
     const subPackages = Array.isArray(appJson.subPackages)
       ? appJson.subPackages
       : Array.isArray(appJson.subpackages) ? appJson.subpackages : []
-    return new Set(subPackages
-      .map(item => typeof item.root === 'string' ? toPosix(item.root).replace(/^\/+|\/+$/g, '') : '')
-      .filter(Boolean))
+    return new Map(subPackages
+      .flatMap((item) => {
+        const root = typeof item.root === 'string' ? toPosix(item.root).replace(/^\/+|\/+$/g, '') : ''
+        return root ? [[root, item.independent === true] as const] : []
+      }))
   }
   catch {
-    return new Set<string>()
+    return new Map<string, boolean>()
   }
 }
 
@@ -140,7 +146,7 @@ function getNodeModuleInfo(relativePath: string) {
   }
 }
 
-function classifyArtifactFile(relativePath: string, subpackageRoots: ReadonlySet<string>): ArtifactDependencyNode {
+function classifyArtifactFile(relativePath: string, subpackageRoots: ReadonlyMap<string, boolean>): ArtifactDependencyNode {
   const nodeModuleInfo = getNodeModuleInfo(relativePath)
   if (nodeModuleInfo) {
     return {
@@ -160,11 +166,12 @@ function classifyArtifactFile(relativePath: string, subpackageRoots: ReadonlySet
     id: relativePath,
     scope: subpackageRoot ? 'subpackage' : 'main',
     subpackageRoot,
+    independent: subpackageRoot ? subpackageRoots.get(subpackageRoot) : undefined,
     extension: path.posix.extname(relativePath),
   }
 }
 
-function collectArtifactFiles(distDir: string, subpackageRoots: ReadonlySet<string>) {
+function collectArtifactFiles(distDir: string, subpackageRoots: ReadonlyMap<string, boolean>) {
   const files: ArtifactFile[] = []
   for (const absolutePath of collectFiles(distDir, new Set(['.js', '.json', '.wxml', '.wxss', '.wxs']))) {
     const relativePath = toPosix(path.relative(distDir, absolutePath))
@@ -177,9 +184,11 @@ function collectArtifactFiles(distDir: string, subpackageRoots: ReadonlySet<stri
   return files
 }
 
-function resolveArtifactFile(filePath: string, filesByPath: ReadonlyMap<string, ArtifactFile>, request: string) {
+function resolveArtifactFile(distDir: string, filePath: string, filesByPath: ReadonlyMap<string, ArtifactFile>, request: string) {
   const cleanRequest = request.split(/[?#]/)[0]
-  const basePath = path.normalize(path.resolve(path.dirname(filePath), cleanRequest))
+  const basePath = path.normalize(cleanRequest.startsWith('/')
+    ? path.resolve(distDir, `.${cleanRequest}`)
+    : path.resolve(path.dirname(filePath), cleanRequest))
   const candidates = [
     basePath,
     `${basePath}.js`,
@@ -205,6 +214,7 @@ function addArtifactReference(
   links: ArtifactDependencyLink[],
   diagnostics: ArtifactDependencyDiagnostic[],
   nodes: ArtifactDependencyNode[],
+  distDir: string,
 ) {
   if (request.startsWith('plugin://') || request.startsWith('ext://')) {
     const externalId = `external:${request}`
@@ -213,11 +223,12 @@ function addArtifactReference(
     links.push({ source: sourceFile.relativePath, target: externalId, type, referenceType: request.startsWith('plugin://') ? 'plugin-reference' : 'external-reference', request })
     return
   }
-  if (!request.startsWith('.')) {
+  if (!request.startsWith('.') && !request.startsWith('/')) {
+    diagnostics.push({ type: 'unsupported-reference', source: sourceFile.relativePath, request, referenceType, message: `无法解析引用 ${request}：仅支持产物相对路径或外部 scheme`, reason: 'unsupported-scheme' })
     return
   }
 
-  const targetFile = resolveArtifactFile(sourceFile.absolutePath, filesByPath, request)
+  const targetFile = resolveArtifactFile(distDir, sourceFile.absolutePath, filesByPath, request)
   if (!targetFile) {
     diagnostics.push({
       type: type === 'dynamic' ? 'dynamic-relative-reference' : 'missing-relative-reference',
@@ -225,6 +236,7 @@ function addArtifactReference(
       request,
       referenceType,
       message: `无法解析相对引用 ${request}`,
+      reason: type === 'dynamic' ? 'dynamic-reference' : 'target-not-found',
     })
     return
   }
@@ -239,10 +251,12 @@ function addArtifactReference(
 
   const sourceSubpackage = sourceFile.node.subpackageRoot
   const targetSubpackage = targetFile.node.subpackageRoot
+  const sourceIndependent = sourceFile.node.independent === true
   const isForbiddenCrossSubpackageReference = !sourceSubpackage
     ? !!targetSubpackage
     : !!targetSubpackage && sourceSubpackage !== targetSubpackage
-  if (type === 'static' && isForbiddenCrossSubpackageReference) {
+  const isForbiddenIndependentMainReference = sourceIndependent && !targetSubpackage && targetFile.node.scope === 'main'
+  if (type === 'static' && (isForbiddenCrossSubpackageReference || isForbiddenIndependentMainReference)) {
     diagnostics.push({
       type: 'cross-subpackage-sync-reference',
       source: sourceFile.relativePath,
@@ -250,6 +264,7 @@ function addArtifactReference(
       target: targetFile.relativePath,
       referenceType,
       message: `同步引用跨越分包边界：${sourceFile.relativePath} -> ${targetFile.relativePath}`,
+      reason: 'cross-package-sync',
     })
   }
 }
@@ -289,8 +304,8 @@ function collectStaticReferences(file: ArtifactFile) {
   }
 
   if (file.node.extension === '.wxml') {
-    for (const match of content.matchAll(/<(?:import|include)\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/g)) {
-      references.push({ request: match[1], type: 'static', referenceType: 'template-import' })
+    for (const match of content.matchAll(/<(import|include)\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/g)) {
+      references.push({ request: match[2], type: 'static', referenceType: match[1] === 'include' ? 'template-include' : 'template-import' })
     }
   }
 
@@ -319,20 +334,26 @@ export function buildArtifactDependencyGraphSnapshot(distDir: string): ArtifactD
 
   for (const file of files) {
     for (const reference of collectStaticReferences(file)) {
-      addArtifactReference(file, reference.request, reference.type, reference.referenceType, filesByPath, links, diagnostics, nodes)
+      addArtifactReference(file, reference.request, reference.type, reference.referenceType, filesByPath, links, diagnostics, nodes, distDir)
     }
   }
 
   const packagePaths = findPackagePaths(distDir)
   const packageGraph = buildNodeModulesArtifactDependencyGraph(distDir)
+  const sortedNodes = [...nodes].sort((left, right) => left.id.localeCompare(right.id))
+  const sortedLinks = [...new Map(links.map(link => [`${link.type}:${link.referenceType}:${link.source}->${link.target}:${link.request}`, link])).values()]
+    .sort((left, right) => `${left.source}\0${left.target}\0${left.referenceType}\0${left.request}`.localeCompare(`${right.source}\0${right.target}\0${right.referenceType}\0${right.request}`))
+  const sortedDiagnostics = [...diagnostics].sort((left, right) => `${left.source}\0${left.request}\0${left.type}`.localeCompare(`${right.source}\0${right.request}\0${right.type}`))
+  const fingerprint = createHash('sha256').update(JSON.stringify({ nodes: sortedNodes, links: sortedLinks, diagnostics: sortedDiagnostics })).digest('hex')
   return {
     schemaVersion: 1,
     stage: 'final',
-    nodes,
-    links: [...new Map(links.map(link => [`${link.type}:${link.referenceType}:${link.source}->${link.target}:${link.request}`, link])).values()],
-    diagnostics,
+    nodes: sortedNodes,
+    links: sortedLinks,
+    diagnostics: sortedDiagnostics,
     packagePaths: Object.fromEntries([...packagePaths.entries()].map(([name, packagePath]) => [name, toPosix(path.relative(distDir, packagePath))])),
     dependencies: Object.fromEntries([...packageGraph.dependencies.entries()].map(([name, dependencies]) => [name, [...dependencies]])),
+    fingerprint,
   }
 }
 

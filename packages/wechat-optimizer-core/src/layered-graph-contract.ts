@@ -1,6 +1,7 @@
 /** DSH 和 Inspector 共用的只读图查询边界；实现方不得绕过该边界返回全量图。 */
 export interface LayeredGraphQueryInput {
   graphRef?: string
+  stage?: 'before' | 'plan' | 'after'
   layer?: 'source' | 'bundle' | 'artifact'
   nodeId?: string
   depth?: number

@@ -9,7 +9,7 @@ import { Buffer } from 'node:buffer'
 import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { createDiagnostics, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readMcpHeartbeatStatus, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@kaitow/wechat-optimizer-core'
+import { createDiagnostics, createLayeredGraphQueryService, createPackageSizeComparison, createVisualizationStage, describeProjectPackage, loadInspectorConfig, loadOptimizerReports, normalizeStrategyDecision, readMcpHeartbeatStatus, readProjectManifest, readSourceFile, resolveSourceLocation, sanitizeConfigValue, SourceAccessError, summarizeOptimizerReports } from '@kaitow/wechat-optimizer-core'
 import { DependencyService, DependencyServiceError } from './dependency-service'
 import { EditorOpenError, openInEditor } from './editor'
 import { configureNodeRuntime, inspectNodeRuntime, NodeRuntimeServiceError } from './node-runtime-service'
@@ -273,6 +273,10 @@ export function createBridgeHttpHandler(options: BridgeHttpOptions) {
         wechat: Boolean(reports.wechatAfter),
       })
     }
+    if (request.method === 'GET' && url.pathname === '/api/graph/query') {
+      const service = createLayeredGraphQueryService(loadOptimizerReports(options.root))
+      return sendJson(response, 200, service.query({ layer: asLayer(url.searchParams.get('layer')), nodeId: url.searchParams.get('nodeId') ?? undefined, maxNodes: toNumber(url.searchParams.get('maxNodes')), maxRelations: toNumber(url.searchParams.get('maxRelations')) }))
+    }
     if (request.method === 'GET' && url.pathname.startsWith('/api/report/stage/')) {
       const stage = url.pathname.slice('/api/report/stage/'.length)
       if (!['before', 'plan', 'after'].includes(stage))
@@ -431,6 +435,10 @@ function readBearerToken(value: string | undefined) {
 }
 function toNumber(value: string | null) {
   return value && Number.isFinite(Number(value)) ? Number(value) : undefined
+}
+
+function asLayer(value: string | null): 'source' | 'bundle' | 'artifact' | undefined {
+  return value === 'source' || value === 'bundle' || value === 'artifact' ? value : undefined
 }
 function isAllowedOrigin(origin: string, patterns: readonly string[]) {
   return patterns.some(pattern => new RegExp(`^${pattern.replace(/[|\\{}()[\]^$+?.]/g, '\\$&').split('*').join('.*')}$`).test(origin))

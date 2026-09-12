@@ -843,11 +843,11 @@ AI 建议必须包含：假设、证据、单变量 config patch、预期收益�
 
 ### P2
 
-- [ ] Artifact Graph 覆盖 JS/JSON/WXML/WXSS/WXS 和外部 scheme。
-- [ ] 跨包同步引用诊断可复现。
-- [ ] `.vue → bundle → artifact` 可在 fixture 中完整追踪。
-- [ ] coverage、confidence、reason 和 fingerprint 已进入报告。
-- [ ] Bridge/Inspector/MCP 只消费 Core query service。
+- [x] Artifact Graph 覆盖 JS/JSON/WXML/WXSS/WXS 和外部 scheme。
+- [x] 跨包同步引用诊断可复现。
+- [x] `.vue → bundle → artifact` 可在 fixture 中完整追踪。
+- [x] coverage、confidence、reason 和 fingerprint 已进入报告。
+- [x] Bridge/Inspector/MCP 只消费 Core query service。
 
 ### DSH
 

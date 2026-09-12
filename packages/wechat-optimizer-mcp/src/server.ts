@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   createDiagnostics,
+  createLayeredGraphQueryService,
   createPackageSizeComparison,
   createVisualizationStage,
   describeProjectPackage,
@@ -11,7 +12,6 @@ import {
   findCrossSubpackageReferences,
   loadInspectorConfig,
   loadOptimizerReports,
-  normalizeLayeredGraphQuery,
   normalizeStrategyDecision,
   openInEditor,
   readProjectManifest,
@@ -50,10 +50,10 @@ function errorResult(message: string) {
 }
 
 function getStage(reports: ReturnType<typeof loadOptimizerReports>, stage: ReportStage): VisualizationStage | undefined {
-  const report = reports[stage]
-  if (!report)
+  if (!reports[stage])
     return undefined
-  return createVisualizationStage(report, stage)
+  const queried = createLayeredGraphQueryService(reports).query({ stage })
+  return createVisualizationStage({ nodes: [...queried.nodes], links: [...queried.relations], diagnostics: [...queried.diagnostics] }, stage)
 }
 
 function emptyStage(stage: ReportStage): VisualizationStage {
@@ -148,10 +148,9 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
     },
     annotations: READ_ONLY_ANNOTATIONS,
   }, ({ stage, moduleId, packageName, subpackage, scope, linkType, includeSourceMapping, maxNodes, maxRelations, continuationToken }) => {
-    const bounds = normalizeLayeredGraphQuery({ maxNodes, maxRelations })
-    const offset = continuationToken?.startsWith('offset:') ? Number.parseInt(continuationToken.slice(7), 10) : 0
-    const pageOffset = Number.isFinite(offset) && offset >= 0 ? offset : 0
-    const normalized = getStage(loadReports(), stage) ?? emptyStage(stage)
+    const reports = loadReports()
+    const canonical = createLayeredGraphQueryService(reports).query({ stage, maxNodes, maxRelations, continuationToken })
+    const normalized = reports[stage] ? createVisualizationStage({ nodes: [...canonical.nodes], links: [...canonical.relations], diagnostics: [...canonical.diagnostics] }, stage) : emptyStage(stage)
     const hasFilter = Boolean(moduleId || packageName || subpackage || scope)
     const nodes = hasFilter ? filterStageNodes(normalized, { moduleId, packageName, subpackage, scope }) : normalized.nodes
     const nodeIds = new Set(nodes.map(node => node.id))
@@ -161,20 +160,20 @@ export function createOptimizerMcpServer(projectRoot: string, options: Optimizer
       return hasFilter ? nodeIds.has(link.source) && nodeIds.has(link.target) : true
     })
     const payloadNodes = includeSourceMapping ? mapSourceLocations(root, nodes, options.source?.allowRead) : nodes
-    const boundedNodes = payloadNodes.slice(pageOffset, pageOffset + bounds.maxNodes)
-    const boundedLinks = links.slice(pageOffset, pageOffset + bounds.maxRelations)
-    const hasMore = pageOffset + bounds.maxNodes < payloadNodes.length || pageOffset + bounds.maxRelations < links.length
+    const boundedNodes = payloadNodes.slice(0, canonical.nodes.length)
+    const boundedLinks = links.slice(0, canonical.relations.length)
     return textResult({
       stage,
-      graphRef: `${revision()}:${stage}`,
-      fingerprint: revision(),
+      graphRef: canonical.graphRef,
+      fingerprint: canonical.fingerprint,
       summary: normalized.summary,
       nodes: boundedNodes,
       links: boundedLinks,
       totalNodes: payloadNodes.length,
       totalRelations: links.length,
-      truncated: hasMore,
-      continuationToken: hasMore ? `offset:${pageOffset + Math.max(bounds.maxNodes, bounds.maxRelations)}` : undefined,
+      truncated: canonical.truncated,
+      continuationToken: canonical.continuationToken,
+      diagnostics: canonical.diagnostics,
     })
   })
 

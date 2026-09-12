@@ -166,15 +166,15 @@ export default defineComponent({
                   <legend>{label === 'baseline' ? '优化前 / baseline' : '优化后 / optimized'}</legend>
                   <label>
                     程序
-                    <input readOnly value={stage.value.executable} />
+                    <input readonly value={stage.value.executable} />
                   </label>
                   <label>
                     参数
-                    <input readOnly value={stage.value.args} />
+                    <input readonly value={stage.value.args} />
                   </label>
                   <label>
                     微信输出目录
-                    <input readOnly value={stage.value.outputDirectory} />
+                    <input readonly value={stage.value.outputDirectory} />
                   </label>
                   <small class="field-source">
                     来源：
@@ -186,15 +186,15 @@ export default defineComponent({
                 <legend>analysis.budgets</legend>
                 <label>
                   总包硬限制（bytes）
-                  <input readOnly inputmode="numeric" value={totalBudget.value} />
+                  <input readonly inputmode="numeric" value={totalBudget.value} />
                 </label>
                 <label>
                   总包警告阈值（bytes）
-                  <input readOnly inputmode="numeric" value={warningBudget.value} />
+                  <input readonly inputmode="numeric" value={warningBudget.value} />
                 </label>
                 <label>
                   增长硬限制（%）
-                  <input readOnly inputmode="decimal" value={growthBudget.value} />
+                  <input readonly inputmode="decimal" value={growthBudget.value} />
                 </label>
                 <small class="field-source">比较结果以 official / estimated 标记，不混淆测量口径。</small>
               </fieldset>

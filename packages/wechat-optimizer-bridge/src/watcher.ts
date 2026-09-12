@@ -21,6 +21,7 @@ export function startProjectWatcher(root: string, onEvent: (detail: ProjectWatch
   const debounce = new Map<ProjectWatcherEvent, NodeJS.Timeout>()
   const reportDirectory = path.join(root, optimizerReportCacheDirectory)
   let reportRefreshTimer: NodeJS.Timeout | undefined
+  let reportHierarchyPoller: NodeJS.Timeout | undefined
   let closed = false
   const emit = (event: ProjectWatcherEvent, target: string, filename?: string | null) => {
     const pending = debounce.get(event)
@@ -36,7 +37,7 @@ export function startProjectWatcher(root: string, onEvent: (detail: ProjectWatch
     try {
       if (!fs.statSync(target).isDirectory() || watchers.has(target))
         return
-      const watcher = fs.watch(target, { persistent: false }, (_type, filename) => listener(filename))
+      const watcher = fs.watch(target, { persistent: true }, (_type, filename) => listener(filename))
       watcher.on('error', () => {
         watcher.close()
         watchers.delete(target)
@@ -81,6 +82,11 @@ export function startProjectWatcher(root: string, onEvent: (detail: ProjectWatch
     }, 100)
   }
 
+  function pollReportHierarchy() {
+    if (!closed && !watchers.has(reportDirectory) && fs.existsSync(reportDirectory))
+      attachReportHierarchy(true)
+  }
+
   function classifyRootChange(filename?: string | null) {
     const name = filename?.toString()
     if (name && (CONFIG_PATTERN.test(name) || /^inspector\.config\..+\.(?:mjs|cjs|js|ts|json)$/.test(name)))
@@ -97,6 +103,7 @@ export function startProjectWatcher(root: string, onEvent: (detail: ProjectWatch
         scheduleReportRefresh(true)
     })
     attachReportHierarchy()
+    reportHierarchyPoller = setInterval(pollReportHierarchy, 100)
     const manifest = readProjectManifest(root)
     for (const subpackage of manifest.packages.subpackages) {
       if (!subpackage.packageJson)
@@ -118,6 +125,8 @@ export function startProjectWatcher(root: string, onEvent: (detail: ProjectWatch
       debounce.clear()
       if (reportRefreshTimer)
         clearTimeout(reportRefreshTimer)
+      if (reportHierarchyPoller)
+        clearInterval(reportHierarchyPoller)
       closed = true
       for (const watcher of watchers.values()) watcher.close()
       watchers.clear()

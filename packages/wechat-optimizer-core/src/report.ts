@@ -10,6 +10,9 @@ export const optimizerReportFilenames = {
   decisions: 'strategy-decisions.json',
   wechatBefore: 'wechat-size.before.json',
   wechatAfter: 'wechat-size.after.json',
+  artifact: 'dependency-graph.artifact.json',
+  provenance: 'dependency-provenance.json',
+  source: 'dependency-graph.source.json',
 } as const
 
 export const optimizerReportCacheDirectory = 'node_modules/.cache/zero-wechat-optimizer'
@@ -40,6 +43,7 @@ export interface WechatSizeAnalysis {
 }
 
 export interface OptimizerReports {
+  source?: OptimizerGraphReport
   reportDir: string
   before?: OptimizerGraphReport
   plan?: OptimizerGraphReport
@@ -47,6 +51,14 @@ export interface OptimizerReports {
   decisions: unknown[]
   wechatBefore?: WechatSizeAnalysis
   wechatAfter?: WechatSizeAnalysis
+  artifact?: OptimizerGraphReport & { fingerprint?: string }
+  provenance?: {
+    schemaVersion?: number
+    graphRef?: string
+    fingerprint?: string
+    relations?: unknown[]
+    coverage?: Record<string, unknown>
+  }
 }
 
 export interface ProjectReportStage {
@@ -144,12 +156,15 @@ export function loadOptimizerReports(root = process.cwd()): OptimizerReports {
   const reportDir = resolveReportDirectory(root)
   return {
     reportDir,
+    source: readJsonIfExists<OptimizerGraphReport>(path.join(reportDir, optimizerReportFilenames.source)),
     before: readJsonIfExists<OptimizerGraphReport>(path.join(reportDir, optimizerReportFilenames.before)),
     plan: readJsonIfExists<OptimizerGraphReport>(path.join(reportDir, optimizerReportFilenames.plan)),
     after: readJsonIfExists<OptimizerGraphReport>(path.join(reportDir, optimizerReportFilenames.after)),
     decisions: readArrayIfExists(path.join(reportDir, optimizerReportFilenames.decisions)),
     wechatBefore: readJsonIfExists<WechatSizeAnalysis>(path.join(reportDir, optimizerReportFilenames.wechatBefore)),
     wechatAfter: readJsonIfExists<WechatSizeAnalysis>(path.join(reportDir, optimizerReportFilenames.wechatAfter)),
+    artifact: readJsonIfExists<OptimizerReports['artifact']>(path.join(reportDir, optimizerReportFilenames.artifact)),
+    provenance: readJsonIfExists<NonNullable<OptimizerReports['provenance']>>(path.join(reportDir, optimizerReportFilenames.provenance)),
   }
 }
 

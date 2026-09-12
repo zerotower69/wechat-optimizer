@@ -8,6 +8,7 @@ import type { GraphPreferences } from '../lib/graph-preferences'
 import type { StrategyDecisionInput } from '../lib/node-decisions'
 import { loadAnalysisBundle } from '@kaitow/wechat-optimizer-inspector/client'
 import { computed, defineComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import DiagnosticsList from '../components/DiagnosticsList'
 import GraphSelectionPanel from '../components/GraphSelectionPanel'
 import GraphSettingsModal from '../components/GraphSettingsModal'
@@ -42,6 +43,7 @@ export default defineComponent({
   name: 'AnalysisView',
   setup() {
     const bridge = useBridge()
+    const router = useRouter()
     const modal = useSourceModal()
     const focus = createGraphFocusController()
     const networkFactory = createVisNetworkFactory()

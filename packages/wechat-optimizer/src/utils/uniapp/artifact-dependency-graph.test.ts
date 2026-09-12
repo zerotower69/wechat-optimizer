@@ -45,7 +45,7 @@ describe('artifact dependency graph', () => {
     temporaryDirectories.push(distDir)
 
     writeFile(distDir, 'app.json', JSON.stringify({
-      subPackages: [{ root: 'pages-client', pages: ['index'] }],
+      subPackages: [{ root: 'pages-client', pages: ['index'] }, { root: 'pages-independent', independent: true, pages: ['index'] }],
     }))
     writeFile(distDir, 'common/vendor.js', [
       'require("../pages-client/common/vendor.js")',
@@ -53,6 +53,7 @@ describe('artifact dependency graph', () => {
     ].join('\n'))
     writeFile(distDir, 'pages-client/common/vendor.js', '')
     writeFile(distDir, 'pages-client/allowed.js', 'require("../common/vendor.js")')
+    writeFile(distDir, 'pages-independent/index.js', 'require("../common/vendor.js")')
     writeFile(distDir, 'pages-client/index.json', JSON.stringify({
       usingComponents: { card: './components/card' },
     }))
@@ -71,6 +72,7 @@ describe('artifact dependency graph', () => {
     expect(snapshot.nodes).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: 'common/vendor.js', scope: 'main' }),
       expect.objectContaining({ id: 'pages-client/common/vendor.js', scope: 'subpackage', subpackageRoot: 'pages-client' }),
+      expect.objectContaining({ id: 'pages-independent/index.js', independent: true }),
     ]))
     expect(snapshot.links).toEqual(expect.arrayContaining([
       expect.objectContaining({ source: 'common/vendor.js', target: 'pages-client/common/vendor.js', type: 'static', referenceType: 'require' }),
@@ -89,6 +91,11 @@ describe('artifact dependency graph', () => {
         type: 'missing-relative-reference',
         source: 'common/vendor.js',
         request: './missing.js',
+      }),
+      expect.objectContaining({
+        type: 'cross-subpackage-sync-reference',
+        source: 'pages-independent/index.js',
+        target: 'common/vendor.js',
       }),
     ]))
     expect(snapshot.diagnostics).not.toEqual(expect.arrayContaining([
