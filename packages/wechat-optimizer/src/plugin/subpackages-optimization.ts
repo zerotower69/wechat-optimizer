@@ -552,6 +552,10 @@ export function SubPackagesOptimization(
       }
     },
     generateBundle() {
+      // Some uni-app builds do not call manualChunks. Build the graph from the
+      // Rollup module context so report generation does not silently publish an empty graph.
+      if (!staticDependencyGraph)
+        getStaticDependencyGraph(this)
       logOptimizationCounts()
       getCoreDependencyGraphSnapshot()
     },

@@ -87,6 +87,8 @@ export function resolveScoreWeights(weights?: ScoreWeights): ResolvedScoreWeight
 
 export interface InspectorConfig {
   optimizer: OptimizerConfig
+  /** 当前工程的构建平台；现阶段仅支持微信小程序。 */
+  platform?: 'mp-weixin'
   /** 构建目标适配器 ID；Core 会自动加载对应的内置适配器。 */
   adapter?: AdapterReference
   analysis?: AnalysisConfig
@@ -260,6 +262,11 @@ function normalizeConfig(value: unknown): InspectorConfig {
     : record) as Partial<InspectorConfig>
   const normalized: InspectorConfig = {
     optimizer: (config.optimizer && typeof config.optimizer === 'object' ? config.optimizer : {}) as OptimizerConfig,
+  }
+  if (config.platform !== undefined) {
+    if (config.platform !== 'mp-weixin')
+      throw new Error(`Unsupported platform: ${String(config.platform)}. Current support is mp-weixin.`)
+    normalized.platform = config.platform
   }
   if (config.adapter !== undefined)
     normalized.adapter = resolveConfigAdapter(config.adapter, 'adapter')

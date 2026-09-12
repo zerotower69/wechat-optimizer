@@ -1,3 +1,4 @@
+import path from 'node:path'
 import process from 'node:process'
 import { diffStrings } from './utils/diff-strings'
 
@@ -50,31 +51,35 @@ function resolveUniEnv(): UniEnv {
    *
    * // TODO: 后续自实现项目根路径的查找
    */
-  const rootDir = process.env.VITE_ROOT_DIR
-  if (!rootDir) {
+  const configuredRootDir = process.env.VITE_ROOT_DIR
+  if (!configuredRootDir) {
     throw new Error('`ROOT_DIR` is not defined')
   }
+  const rootDir = path.resolve(configuredRootDir)
 
   /**
    * Uniapp 业务源码入口
    */
-  const inputDir = process.env.UNI_INPUT_DIR
-  if (!inputDir) {
+  const configuredInputDir = process.env.UNI_INPUT_DIR
+  if (!configuredInputDir) {
     throw new Error('`UNI_INPUT_DIR` is not defined')
   }
+  const inputDir = path.resolve(configuredInputDir)
 
   // UNI_INPUT_DIR 必须包含于 ROOT_DIR
-  if (!(`${inputDir}/`).startsWith(rootDir)) {
-    throw new Error('`UNI_INPUT_DIR` need startsWith `ROOT_DIR`')
+  const inputRelativePath = path.relative(rootDir, inputDir)
+  if (inputRelativePath === '..' || inputRelativePath.startsWith(`..${path.sep}`) || path.isAbsolute(inputRelativePath)) {
+    throw new Error('`UNI_INPUT_DIR` must be inside `VITE_ROOT_DIR`')
   }
 
   /**
    * Uniapp 输出目录
    */
-  const outputDir = process.env.UNI_OUTPUT_DIR
-  if (!outputDir) {
+  const configuredOutputDir = process.env.UNI_OUTPUT_DIR
+  if (!configuredOutputDir) {
     throw new Error('`UNI_OUTPUT_DIR` is not defined')
   }
+  const outputDir = path.resolve(configuredOutputDir)
 
   const pathDiff = diffStrings(rootDir, inputDir)
   cachedUniEnv = {

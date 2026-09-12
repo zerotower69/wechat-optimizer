@@ -52,4 +52,12 @@ describe('public package API', () => {
       expect(() => Optimization({ configFile: missingConfig })).toThrow(/configure a supported adapter ID/i)
     })
   })
+
+  it('rejects an input directory that only shares the root prefix', async () => {
+    const siblingRoot = `${fixtureRoot}-sibling`
+    process.env.UNI_INPUT_DIR = siblingRoot
+    const { getUniInputDir } = await import('./constants')
+    expect(() => getUniInputDir()).toThrow(/inside `VITE_ROOT_DIR`/i)
+    process.env.UNI_INPUT_DIR = fixtureRoot
+  })
 })

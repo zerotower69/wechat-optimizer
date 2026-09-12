@@ -21,6 +21,13 @@ function resolveOutputPath(rootDir: string, option: boolean | undefined, default
   return path.join(rootDir, 'node_modules/.cache/zero-wechat-optimizer', defaultFilename)
 }
 
+function normalizeGraphOptions(graph: ReportOptions['graph']): NonNullable<Exclude<ReportOptions['graph'], boolean>> | undefined {
+  if (graph === true) {
+    return { source: true, before: true, plan: true, after: true, artifact: true }
+  }
+  return graph || undefined
+}
+
 function writeJson(outputPath: string, value: unknown) {
   fs.mkdirSync(path.dirname(outputPath), { recursive: true })
   fs.writeFileSync(outputPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
@@ -29,29 +36,30 @@ function writeJson(outputPath: string, value: unknown) {
 /** 将通用图快照和策略决策暴露给可视化或自定义构建报告。 */
 export function emitOptimizationReports(payload: OptimizationReportPayload) {
   const { rootDir, options, graph, sourceGraph, provenance, stages, decisions } = payload
+  const graphOptions = normalizeGraphOptions(options.graph)
   if (sourceGraph) {
     options.onSourceGraph?.(sourceGraph)
-    const sourcePath = resolveOutputPath(rootDir, options.graph?.source, 'dependency-graph.source.json')
+    const sourcePath = resolveOutputPath(rootDir, graphOptions?.source, 'dependency-graph.source.json')
     if (sourcePath)
       writeJson(sourcePath, sourceGraph)
   }
   if (graph) {
     options.onGraph?.(graph)
-    const graphPath = resolveOutputPath(rootDir, options.graph?.plan, 'dependency-graph.plan.json')
+    const graphPath = resolveOutputPath(rootDir, graphOptions?.plan, 'dependency-graph.plan.json')
     if (graphPath) {
       writeJson(graphPath, graph)
     }
   }
   if (provenance) {
     options.onProvenance?.(provenance)
-    const provenancePath = resolveOutputPath(rootDir, options.graph?.artifact, 'dependency-provenance.json')
+    const provenancePath = resolveOutputPath(rootDir, graphOptions?.artifact, 'dependency-provenance.json')
     if (provenancePath)
       writeJson(provenancePath, provenance)
   }
 
   if (stages?.after) {
     options.onArtifactGraph?.(stages.after)
-    const artifactPath = resolveOutputPath(rootDir, options.graph?.artifact, 'dependency-graph.artifact.json')
+    const artifactPath = resolveOutputPath(rootDir, graphOptions?.artifact, 'dependency-graph.artifact.json')
     if (artifactPath)
       writeJson(artifactPath, stages.after)
   }
@@ -65,7 +73,7 @@ export function emitOptimizationReports(payload: OptimizationReportPayload) {
     ]
     for (const [stage, filename] of stageOutputs) {
       const snapshot = stages[stage]
-      const stagePath = resolveOutputPath(rootDir, options.graph?.[stage], filename)
+      const stagePath = resolveOutputPath(rootDir, graphOptions?.[stage], filename)
       if (snapshot && stagePath) {
         writeJson(stagePath, snapshot)
       }
