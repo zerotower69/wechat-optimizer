@@ -1,7 +1,7 @@
 {
   "name": "@kaitow/wechat-optimizer-webpack",
   "type": "module",
-  "version": "1.0.0-alpha.2",
+  "version": "1.0.0-alpha.3",
   "description": "Webpack 4/5 bridge for the WeChat mini-program optimizer",
   "author": {
     "name": "zerotower",

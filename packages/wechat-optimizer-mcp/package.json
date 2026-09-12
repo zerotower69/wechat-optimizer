@@ -1,7 +1,7 @@
 {
   "name": "@kaitow/wechat-optimizer-mcp",
   "type": "module",
-  "version": "1.0.0-alpha.2",
+  "version": "1.0.0-alpha.3",
   "description": "MCP tools and resources for uni-app optimizer reports",
   "author": {
     "name": "zerotower",
