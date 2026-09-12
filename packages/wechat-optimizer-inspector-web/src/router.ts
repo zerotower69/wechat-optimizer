@@ -1,13 +1,14 @@
 import type { RouterHistory } from 'vue-router'
 import type { AnalysisStatus } from './state/analysis'
 import { createRouter, createWebHistory } from 'vue-router'
-import AnalysisView from './pages/AnalysisView'
-import DependenciesView from './pages/DependenciesView'
-import ErrorView from './pages/ErrorView'
-import HomeView from './pages/HomeView'
-import InspectView from './pages/InspectView'
-import LoadingView from './pages/LoadingView'
 import { getAnalysisRoute, useAnalysis } from './state/analysis'
+
+const AnalysisView = () => import('./pages/AnalysisView')
+const DependenciesView = () => import('./pages/DependenciesView')
+const ErrorView = () => import('./pages/ErrorView')
+const HomeView = () => import('./pages/HomeView')
+const InspectView = () => import('./pages/InspectView')
+const LoadingView = () => import('./pages/LoadingView')
 
 export function resolveInspectorRoute(path: string, status: AnalysisStatus): string {
   if (path === '/inspect' || path === '/loading')

@@ -34,8 +34,8 @@
     "prepublishOnly": "pnpm run build && pnpm run test"
   },
   "dependencies": {
-    "@lucide/vue": "^1.31.0",
     "@kaitow/wechat-optimizer-inspector": "workspace:*",
+    "@lucide/vue": "^1.31.0",
     "echarts": "^6.1.0",
     "highlight.js": "^11.11.1",
     "vis-data": "^8.0.5",
@@ -52,6 +52,7 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^5.7.3",
     "vite": "^6.0.7",
+    "vite-plugin-cdn-import": "^1.0.1",
     "vitest": "^3.2.4"
   }
 }

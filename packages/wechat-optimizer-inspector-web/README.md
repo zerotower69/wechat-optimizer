@@ -30,6 +30,14 @@ pnpm --filter @kaitow/wechat-optimizer-inspector-web dev
 
 默认在 `http://127.0.0.1:5173/` 启动，`/api` 和 `/source`（WebSocket）代理到 `http://127.0.0.1:4173` 的 Bridge。可用环境变量 `INSPECTOR_WEB_BRIDGE` 覆盖目标地址。
 
+生产构建默认将依赖打入本地，保证 Bridge 离线可用。需要降低首屏包体时可显式启用 CDN 模式（当前外置 Vue 和 vue-router）：
+
+```bash
+INSPECTOR_WEB_ASSET_MODE=cdn pnpm build
+```
+
+CDN 模式依赖外网和 jsDelivr，不适用于内网、离线或需要完全可复现静态资源的部署环境。
+
 ## 路由
 
 | 路由 | 页面 | 说明 |
