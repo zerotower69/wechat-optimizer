@@ -568,6 +568,66 @@ export interface CompleteAnalysisReport {
 | Bridge | 读取旧报告 | 读取旧报告 | 返回 coverage unavailable |
 | MCP | 保留旧查询 | 保留旧查询 | 禁止伪造 trace |
 
+### 8.4 持久化与文件布局
+
+采用“项目内构建报告 + 用户级 Bridge 数据”的混合存储，不把所有数据集中到一个目录或一个数据库中。
+
+#### 项目内报告
+
+构建插件继续将构建期报告写入项目根目录：
+
+```text
+<project-root>/node_modules/.cache/zero-wechat-optimizer/
+```
+
+该目录是插件、Inspector、MCP 之间的兼容协议，保存完整 JSON 报告和本次构建的 `current.json` 指针。它必须支持被清理、被 CI 重新生成，并且不得依赖用户目录中的数据库才能完成一次构建。
+
+#### 用户级 Bridge 数据
+
+Bridge 使用操作系统用户数据目录保存跨项目、跨进程的数据：
+
+| 平台 | 根目录 |
+|---|---|
+| macOS | `~/Library/Application Support/ZeroWechatOptimizer/` |
+| Windows | `%APPDATA%/ZeroWechatOptimizer/` |
+| Linux | `${XDG_DATA_HOME:-~/.local/share}/ZeroWechatOptimizer/` |
+
+目录结构固定为：
+
+```text
+state.sqlite                 # 项目、任务、状态、索引和诊断摘要
+runs/<task-id>/*.json        # 需要跨项目保留的完整报告副本
+logs/                         # Bridge 日志
+config.json                   # 非敏感用户配置
+```
+
+SQLite 只保存可检索的元数据和 JSON 文件引用，不保存完整 Graph 大对象。Graph、provenance、analysis report 等嵌套报告继续使用 JSON，便于导出、调试、版本兼容和前端消费。项目内报告和用户级副本都必须通过临时文件加原子重命名写入。
+
+#### 凭证边界
+
+授权码、Bridge 密码和访问 token 不得写入普通 JSON、日志或 SQLite。运行时优先使用 macOS Keychain、Windows Credential Manager 和 Linux Secret Service；不支持系统凭证管理器时，只允许短生命周期内存态凭证，并在 API 响应中明确降级状态。
+
+#### 分阶段落地
+
+- P0：抽象 `Storage` 接口，统一跨平台用户数据目录解析；项目内 JSON 协议保持不变。
+- P1：增加 SQLite 元数据索引和 `runs/<task-id>` 报告副本；Bridge API 从索引读取任务列表和当前任务。
+- P2：增加数据库迁移、历史清理、导入导出和容量策略。
+- DSH：只消费 Bridge 返回的脱敏 canonical JSON，不直接访问 SQLite、用户目录或业务工程。
+
+首期不引入依赖原生编译的 `better-sqlite3`，避免 Windows 和 `pnpm link` 的安装阻塞。先固定接口和 schema，再选择无需原生编译的 SQLite 实现；在此之前可使用 JSON 索引作为兼容 fallback，但不得改变 API 契约。
+
+#### 卸载与数据清理
+
+卸载程序与删除用户数据必须是两个明确步骤。卸载程序默认只删除 Bridge/Web 运行文件，不删除项目内的 `node_modules/.cache/zero-wechat-optimizer/`，因为该目录属于业务工程构建缓存，可能被 CI、插件或 MCP 继续使用。
+
+Bridge 必须提供“查看占用”和“清理数据”能力：
+
+- 默认清理 `state.sqlite`、`runs/`、`logs/`，保留 `config.json`，避免误删用户偏好。
+- 用户显式选择“同时删除配置”后，才删除 `config.json`。
+- 系统凭证管理器中的授权凭证必须单独撤销，不能依赖删除文件实现。
+- 清理操作要求显式确认，并校验目标目录末级名称为 `ZeroWechatOptimizer`；禁止递归删除其父目录或项目目录。
+- 清理前返回文件数量和总大小，清理后返回删除结果；失败项必须可见且不得伪造成功。
+
 ## 9. Fixture 与测试方案
 
 ### 9.1 最小 fixture
@@ -795,3 +855,141 @@ AI 建议必须包含：假设、证据、单变量 config patch、预期收益�
 - [ ] Host/Client 边界清晰，Node-only 代码不进入 Client。
 - [ ] 只读工具默认可用，mutation tools 默认关闭。
 - [ ] 图谱可分页、可 replay、可降级为摘要。
+
+## 15. 单入口收归计划
+
+### 15.1 目标
+
+Inspector 对用户只暴露一个页面入口：
+
+```text
+http://127.0.0.1:4173/
+```
+
+Bridge 负责同源提供页面、HTTP API、WebSocket、授权和报告数据。`5173` 仅保留为前端开发进程的内部端口，不作为产品入口、验收入口或文档推荐地址。
+
+### 15.2 运行模式
+
+| 模式 | 页面入口 | Bridge | Vite | 使用场景 |
+|---|---|---|---|---|
+| 验收/日常使用 | `4173` | 必须 | 不启动 | 查看真实报告、授权和实时数据 |
+| Web 开发 | `5173` | `4173` | 启动 | 修改 Vue 页面时热更新 |
+| 一键开发 | `4173` | 自动启动 | 内部启动并代理 | 开发者只执行一个命令 |
+| 构建发布 | `4173` | 托管构建产物 | 不启动 | 交付和人工验收 |
+
+### 15.3 包边界
+
+不删除 `@kaitow/wechat-optimizer-inspector-web`。该包是浏览器构建边界，负责 Vue 页面和前端状态；`@kaitow/wechat-optimizer-inspector` 的 `client` 子入口负责浏览器安全的 Bridge 客户端；Bridge 只负责服务端能力和静态资源托管。
+
+```text
+wechat-optimizer-inspector-web  -> 页面与浏览器状态
+wechat-optimizer-inspector       -> client 子入口与 CLI/报告读取
+wechat-optimizer-bridge          -> API/WebSocket/授权/静态托管
+```
+
+删除 Web 包会把 Vue、Vite、ECharts 等前端依赖带入 Bridge，并破坏 Node/Browser 边界，因此不作为本计划目标。
+
+### 15.4 实施 ticket
+
+| Ticket | 优先级 | 内容 | 验收标准 |
+|---|---|---|---|
+| ENTRY-01 | P0 | 统一产品入口和默认打开地址 | CLI 只推荐并打开 `4173/`，页面可完成授权、报告读取和 WebSocket 连接 |
+| ENTRY-02 | P0 | 区分 `dev:web` 与验收启动 | 文档和普通启动命令不再要求用户访问 `5173` |
+| ENTRY-03 | P0 | 增加根级一键启动命令 | `pnpm dev` 能启动 Bridge 与 Web 开发服务；子进程退出时全部清理 |
+| ENTRY-04 | P0 | 统一端口与 Bridge 地址配置 | 支持 `INSPECTOR_BRIDGE_PORT`、`INSPECTOR_WEB_PORT`，Windows/macOS 行为一致 |
+| ENTRY-05 | P1 | 开发页连接状态收归 | `5173` 只显示开发态诊断，授权、数据和最终入口仍指向 `4173` |
+| ENTRY-06 | P1 | 旧入口和错误路由清理 | 未启动 Bridge 时不显示伪造业务页面；错误页明确提示启动 Bridge 的命令 |
+| ENTRY-07 | P1 | 单入口人工回归 | 验证授权码刷新、构建报告、Graph、分析页、源码访问和 WebSocket 重连 |
+| ENTRY-08 | P2 | 发布启动封装 | 提供 `pnpm build:all` 后可直接启动 Bridge 托管页面，避免手工启动 Vite |
+
+### 15.5 命令契约
+
+```bash
+# 日常使用和验收
+pnpm build:all
+pnpm start -- --project-root <miniapp-dir>
+# 访问 http://127.0.0.1:4173/
+
+# 页面开发
+pnpm dev -- --project-root <miniapp-dir>
+# 用户仍以 4173 为主入口，5173 仅为内部热更新服务
+```
+
+根级命令必须使用 Node API 管理子进程和路径，不依赖 Unix-only 的 `&`、`kill`、`$!` 或 `/bin/sh`，确保 Windows 可执行。
+
+### 15.6 完成条件
+
+- [ ] 普通用户只需知道并访问 `4173/`。
+- [ ] `5173` 不出现在普通使用文档和 CLI 主提示中。
+- [ ] Bridge 未启动时，页面明确显示连接失败原因和启动命令。
+- [ ] `pnpm dev`、`pnpm build:all` 在 macOS 和 Windows 的命令行参数、退出清理和端口覆盖行为一致。
+- [ ] 不新增第三套页面逻辑，不复制授权、报告或 Graph 状态管理。
+
+## 16. 多项目与沙箱计划
+
+### 16.1 结论
+
+全局 `wechat-inspector` 可以服务多个小程序项目，但不能让多个项目共享当前 Bridge 进程中的隐式状态。第一阶段采用项目级应用沙箱，暂不引入 Docker、虚拟机或操作系统级沙箱；当支持自动安装依赖、执行构建或处理不可信项目时，再评估 OS 沙箱。
+
+### 16.2 隔离边界
+
+每个项目都必须拥有独立的：
+
+- `projectId`、规范化绝对路径和项目显示名；
+- Bridge 会话、授权码、WebSocket 订阅和当前报告；
+- 用户数据目录下的 `runs/<projectId>/`、日志和索引记录；
+- 项目内 optimizer cache 的读取范围；
+- 构建子进程、超时、退出和取消状态。
+
+路径访问必须通过统一的 `ProjectWorkspace` 校验：所有报告、源码、配置和构建输出都必须位于当前项目根目录或明确允许的依赖目录内；拒绝 `..` 穿越、符号链接逃逸、根目录和同前缀目录误判。前端只接收 `projectId` 和脱敏相对路径，不接收任意绝对路径。
+
+### 16.3 生命周期
+
+```text
+全局 CLI
+  -> project add <path>
+  -> project list
+  -> project use <projectId>
+  -> project remove <projectId> --confirm
+  -> run / inspect / remove
+```
+
+默认仍使用单项目快捷模式：`wechat-inspector run --project-root <path>`。多项目模式只在用户显式选择项目后切换，避免把一个项目的授权和 Graph 数据展示到另一个项目。
+
+### 16.4 实施 ticket
+
+| Ticket | 优先级 | 内容 | 验收标准 |
+|---|---|---|---|
+| PROJECT-01 | P0 | 引入 `ProjectWorkspace` 和 projectId | 所有 Bridge 文件读取均经过根目录校验，越界访问返回明确 reason |
+| PROJECT-02 | P0 | 按项目隔离授权和运行数据 | 两个项目同时运行时 Token、报告、日志和 WebSocket 事件不串线 |
+| PROJECT-03 | P1 | 项目注册表和切换 API | 可添加、列出、选择和移除项目；注册表不保存凭证 |
+| PROJECT-04 | P1 | 每项目独立构建子进程 | 构建超时、取消、退出码和日志归属明确，Windows 可清理进程树 |
+| PROJECT-05 | P1 | 全局命令参数收口 | `wechat-inspector run --project <id>` 与 `--project-root <path>` 行为一致 |
+| PROJECT-06 | P2 | 依赖安装和构建权限门 | 默认只读；`--allow-package-install`、构建和写入动作必须显式确认 |
+| PROJECT-07 | P2 | OS 沙箱评估 | 针对 macOS、Windows、Linux 给出能力矩阵；未满足条件时不宣称已沙箱化 |
+
+### 16.5 存储布局
+
+```text
+ZeroWechatOptimizer/
+  state.sqlite                 # 项目注册表、运行索引，不存源码和 Token
+  config.json                  # 全局非敏感配置
+  projects/<projectId>.json    # 脱敏项目元数据
+  runs/<projectId>/            # 报告、诊断和运行日志
+  logs/<projectId>/            # Bridge 日志
+```
+
+项目内 `node_modules/.cache/zero-wechat-optimizer/` 仍是构建插件的权威缓存；用户目录只保存索引、复制的历史报告和诊断快照。卸载时按项目或全局范围显式确认，不能删除用户项目根目录。
+
+### 16.6 项目配置权威性
+
+平台和适配器必须由项目工程根目录的 `inspector.config.ts`（或 `.js`、`.mjs`、`.cjs`）声明，不能只依赖全局命令参数。当前支持范围固定为 UniApp Vite 微信小程序：
+
+```ts
+export default {
+  adapter: 'uniapp-vite',
+  platform: 'mp-weixin',
+}
+```
+
+项目注册表只保存路径、项目 ID 和检测摘要，不覆盖工程配置。`project add` 和 `run` 的校验顺序固定为：读取项目配置 -> 校验适配器和平台 -> 检测工程证据 -> 比较冲突。非 UniApp Vite 微信小程序工程必须失败并说明原因，不能通过全局参数强行覆盖项目配置。

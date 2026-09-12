@@ -6,10 +6,40 @@
 ## 启动
 
 ```bash
-npx wechat-inspector run --project-root /path/to/mini-program --host 127.0.0.1 --port 4173
+npm install --global @kaitow/wechat-optimizer-bridge
+wechat-inspector web --project-root /path/to/mini-program
+```
+
+项目根目录必须包含 `inspector.config.ts`（或 `.js`、`.mjs`、`.cjs`）：
+
+```ts
+export default {
+  optimizer: {},
+  adapter: 'uniapp-vite',
+  platform: 'mp-weixin',
+}
+```
+
+默认只监听 `127.0.0.1:4173`，浏览器访问 `http://127.0.0.1:4173/`。只有远程调试时才显式使用 `--host`。
+
+注册多个项目后，可通过用户级项目注册表复用全局命令：
+
+```bash
+wechat-inspector project add /path/to/project-a
+wechat-inspector project list
+wechat-inspector project use <projectId>
+wechat-inspector web --project <projectId>
+# 仅移除用户目录中的项目注册记录，不删除工程文件
+wechat-inspector project remove <projectId> --confirm
 ```
 
 启动后终端会显示一次性授权码（默认 5 分钟有效）。在线 Inspector UI 输入授权码后获得会话 Token（默认 30 分钟，仅保存在内存）。
+
+## 数据与卸载
+
+构建报告仍保存在小程序工程根目录的 `node_modules/.cache/zero-wechat-optimizer/`，这是插件和 MCP 共用的项目缓存协议。Bridge 的跨项目数据位于操作系统用户数据目录：macOS 为 `~/Library/Application Support/ZeroWechatOptimizer/`，Windows 为 `%APPDATA%/ZeroWechatOptimizer/`，Linux 为 `${XDG_DATA_HOME:-~/.local/share}/ZeroWechatOptimizer/`。
+
+卸载 Bridge 默认不删除项目缓存，也不删除用户配置。完整清理必须由用户显式确认，范围为用户目录下的 `state.sqlite`、`runs/` 和 `logs/`；删除 `config.json` 需要额外确认。授权凭证由系统凭证管理器单独撤销，不依赖删除上述文件。
 
 ## 托管 Inspector UI
 
@@ -28,6 +58,8 @@ Bridge 默认同源托管 `@kaitow/wechat-optimizer-inspector-web` 的构建产�
 - `GET /api/diagnostics` / `GET /api/config`：统一诊断和脱敏配置快照（配置需授权）。
 - `GET /api/source/resolve` / `GET /api/source/read` / `POST /api/source/open`：源码映射、读取和编辑器打开（需授权，`allowOpen: false` 时返回 403）。
 - `GET|POST /api/authorization/status|request|confirm|revoke`：授权生命周期。
+
+Bridge 暴露的 `storage` 信息只用于桌面端卸载和数据管理；客户端不得直接读取 SQLite 或用户目录，应通过 Bridge API 获取脱敏数据。
 
 HTTP 使用 `Authorization: Bearer <token>`；`allowedOrigins` 未命中时返回 403 且不下发 CORS 头。默认只允许 localhost / 127.0.0.1 来源。
 

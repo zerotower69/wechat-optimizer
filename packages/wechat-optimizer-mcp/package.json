@@ -29,6 +29,7 @@
   "files": [
     "LICENSE",
     "README.md",
+    "CHANGELOG.md",
     "dist"
   ],
   "publishConfig": {
@@ -45,7 +46,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
-    "@kaitow/wechat-optimizer-core": "1.0.0-alpha.2",
+    "@kaitow/wechat-optimizer-core": "workspace:*",
     "zod": "^4.4.3"
   },
   "devDependencies": {

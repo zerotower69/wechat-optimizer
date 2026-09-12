@@ -86,7 +86,7 @@ Inspector 自动读取当前工作目录下的固定缓存目录，不再接受 
 1. 在小程序工程启动 Bridge：
 
    ```bash
-   npx wechat-inspector run --project-root /absolute/path/to/mini-program --host 127.0.0.1 --port 4173
+   npx wechat-inspector web --project-root /absolute/path/to/mini-program
    ```
 
 2. 打开 Bridge 同源托管的在线 UI（`http://127.0.0.1:4173/`，由 `@kaitow/wechat-optimizer-inspector-web` 构建），输入终端输出的一次性授权码完成授权。

@@ -16,6 +16,7 @@
   "files": [
     "LICENSE",
     "README.md",
+    "CHANGELOG.md",
     "dist"
   ],
   "publishConfig": {
@@ -34,7 +35,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.31.0",
-    "@kaitow/wechat-optimizer-inspector": "1.0.0-alpha.2",
+    "@kaitow/wechat-optimizer-inspector": "workspace:*",
     "echarts": "^6.1.0",
     "highlight.js": "^11.11.1",
     "vis-data": "^8.0.5",

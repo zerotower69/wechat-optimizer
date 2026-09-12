@@ -72,6 +72,22 @@ pnpm build
 pnpm test:workspace-tools
 ```
 
+## Inspector 启动
+
+构建并启动 Bridge 后，用户只访问 Bridge 托管的页面入口。`5173` 仅用于 Web 页面开发，不是验收入口。
+
+```bash
+pnpm build:all
+pnpm start -- --project-root /absolute/path/to/mini-program
+# 浏览器打开 http://127.0.0.1:4173/
+```
+
+修改 Inspector 页面时使用一键开发命令；它会启动 Bridge 和 Vite，页面数据仍由 `4173` 的 Bridge 提供：
+
+```bash
+pnpm dev -- --project-root /absolute/path/to/mini-program
+```
+
 ## 版本管理
 
 八个发布包使用同一个版本号：`@kaitow/wechat-optimizer-core`、`@kaitow/wechat-optimizer`、`@kaitow/wechat-optimizer-webpack`、`@kaitow/wechat-optimizer-bridge`、`@kaitow/wechat-optimizer-inspector`、`@kaitow/wechat-optimizer-inspector-web`、`@kaitow/wechat-optimizer-mcp` 和 `@kaitow/wechat-artifact-analyzer`。以下命令只会更新发布包的 `package.json`，不会创建 Git tag、不会提交代码，也不会改动根工作区的私有版本号。
@@ -81,6 +97,49 @@ pnpm version:patch
 pnpm version:minor
 pnpm version:major
 pnpm version:packages 1.2.3
+```
+
+## 发布 npm 包
+
+所有发布包使用统一版本号。发布前先执行完整构建和打包检查：
+
+```bash
+pnpm version:packages patch
+pnpm build
+pnpm publish:dry-run
+pnpm check:publish
+```
+
+确认 tarball 内容和版本无误后，使用以下命令发布全部非私有 workspace 包：
+
+```bash
+pnpm publish:packages
+```
+
+GitHub Actions 在推送 `vX.Y.Z` tag 时自动执行同样的构建和发布流程。仓库需要配置 `NPM_TOKEN` Secret；Token 仅授予发布权限，不能写入代码库。
+
+版本后缀按分支自动选择 npm dist-tag：`feature/*` 发布 `alpha`，`develop`/`dev` 发布 `beta`，`release/*` 发布 `rc`，只有 `main`/`master` 发布正式版并使用 `latest`。其他分支禁止发布。例如 feature 分支上的 `1.0.0-alpha.2` 执行 `pnpm release patch` 会生成 `1.0.0-alpha.3`；合并到主分支后再生成稳定版本。GitHub tag 统一使用完整版本号，例如 `v1.0.0-alpha.3`。
+
+也可以使用一键发布命令。它要求工作区干净，会同步所有包的 SemVer 版本，创建对应的 `vX.Y.Z` Git tag，并完成递归发布：
+
+```bash
+pnpm release patch
+pnpm release minor
+pnpm release major
+pnpm release 1.1.0
+```
+
+发布前可先执行不修改文件的检查：
+
+```bash
+pnpm release patch --dry-run
+```
+
+发布命令会在 `pnpm publish` 阶段将包间的 `workspace:*` 依赖替换为当前真实版本；根工作区保持 `private: true`，不会被发布。Bridge 发布后，用户可直接安装全局命令：
+
+```bash
+npm install --global @kaitow/wechat-optimizer-bridge
+wechat-inspector web --project-root /path/to/miniapp
 ```
 
 执行前会检查八个发布包当前版本是否一致；若不一致，命令会停止并保留所有文件不变，避免误发布不同版本的包。

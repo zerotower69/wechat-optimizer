@@ -1,0 +1,51 @@
+name: Publish packages
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify tag and package versions
+        run: |
+          test "$GITHUB_REF_TYPE" = tag
+          test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./packages/wechat-optimizer-core/package.json').version")"
+          node scripts/check-publish-manifests.mjs
+
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Publish packages
+        run: |
+          npm_tag=$(node -p "(require('./packages/wechat-optimizer-core/package.json').version.match(/-([A-Za-z0-9]+)/) || [,'latest'])[1]")
+          case "$npm_tag" in alpha|beta|rc) ;; *) npm_tag=latest ;; esac
+          pnpm publish:packages --tag "$npm_tag"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: true
