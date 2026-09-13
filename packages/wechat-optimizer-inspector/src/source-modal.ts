@@ -34,7 +34,7 @@ export interface SourceModalState {
 }
 
 export async function openSourceModal(client: BridgeClient, nodeId: string): Promise<SourceModalState> {
-  if (!client.hasToken()) {
+  if (client.authorizationRequired !== false && !client.hasToken()) {
     return { status: 'authorization-required', nodeId }
   }
   try {

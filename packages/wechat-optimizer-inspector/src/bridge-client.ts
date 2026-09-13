@@ -92,6 +92,7 @@ export interface InstallDependencyRequest {
 
 export interface BridgeAuthorizationStatus {
   status: 'pending' | 'authorized' | 'revoked'
+  required?: boolean
   expiresAt?: number
 }
 
@@ -131,6 +132,7 @@ const DEFAULT_HEARTBEAT_INTERVAL = 15_000
 export class BridgeClient {
   state: BridgeConnectionState = 'idle'
   capabilities?: BridgeCapabilities
+  authorizationRequired = true
   baseUrl: string
 
   private token?: string
@@ -178,7 +180,8 @@ export class BridgeClient {
     try {
       const health = await this.health()
       this.capabilities = health.capabilities
-      if (this.hasToken())
+      this.authorizationRequired = health.authorization.required !== false
+      if (!this.authorizationRequired || this.hasToken())
         await this.openSocket()
       this.reconnectAttempt = 0
       this.setState('connected')
@@ -216,7 +219,8 @@ export class BridgeClient {
   }
 
   async health(): Promise<BridgeHealth> {
-    return this.get('/api/health', false) as Promise<BridgeHealth>
+    const health = await this.get('/api/health', false) as Promise<BridgeHealth>
+    return health
   }
 
   async manifest() {

@@ -12,6 +12,10 @@ describe('bridge authorization state', () => {
     expect(resolveBrowserAuthorization({ status: 'authorized', expiresAt: 123 }, true)).toEqual({ status: 'authorized', expiresAt: 123 })
   })
 
+  it('accepts an explicitly disabled authorization gate without a browser session token', () => {
+    expect(resolveBrowserAuthorization({ status: 'authorized', required: false }, false)).toEqual({ status: 'authorized', required: false })
+  })
+
   it('only refreshes protected analysis state after authorization', () => {
     expect(isAuthorizedBridgeReady('ready', { status: 'authorized' })).toBe(true)
     expect(isAuthorizedBridgeReady('ready', { status: 'pending' })).toBe(false)

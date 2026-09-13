@@ -23,6 +23,7 @@ Options:
   --host <host>          Bind host (default: 127.0.0.1)
   --port <port>          Bridge port (default: 4173)
   --allow-package-install  Allow dependency installation during analysis
+  --no-auth                Skip the authorization code for loopback local development
   -h, --help             Show this help
   -v, --version          Show version`)
 }
@@ -37,14 +38,19 @@ async function run() {
   const projectRoot = projectId
     ? resolveRegisteredProject(projectId).root
     : path.resolve(getOption('--project-root') ?? process.cwd())
+  const host = getOption('--host') ?? '127.0.0.1'
+  const noAuth = process.argv.includes('--no-auth')
+  if (noAuth && !['127.0.0.1', 'localhost', '::1'].includes(host))
+    throw new Error('--no-auth is only allowed with a loopback --host (127.0.0.1, localhost, or ::1).')
   const portValue = getOption('--port')
   const port = portValue === undefined ? 4173 : Number(portValue)
   if (!Number.isInteger(port) || port < 0 || port > 65_535)
     throw new Error(`Invalid --port value: ${portValue}`)
   const bridge = await startBridgeServer({
     root: projectRoot,
-    host: getOption('--host') ?? '127.0.0.1',
+    host,
     port,
+    authorization: { enabled: !noAuth },
     dependency: { allowInstall: process.argv.includes('--allow-package-install') },
   })
   bridge.events.on('authorization.requested', (request: { code?: unknown, expiresAt?: unknown }) => {
@@ -54,8 +60,7 @@ async function run() {
     const expiresIn = Math.max(0, Math.round((expiresAt - Date.now()) / 60_000))
     console.log(`\nNew authorization code: ${request.code}  (one-time, expires in ~${expiresIn} minutes)\n`)
   })
-  const pending = bridge.auth.request()
-  const expiresIn = Math.max(0, Math.round((pending.expiresAt - Date.now()) / 60_000))
+  const pending = noAuth ? undefined : bridge.auth.request()
   console.log('')
   console.log('wechat-inspector is running.')
   console.log(`  Bridge URL:      ${bridge.url}`)
@@ -71,9 +76,9 @@ async function run() {
   }
   console.log(`  Project root:    ${projectRoot}`)
   console.log(`  Package install: ${process.argv.includes('--allow-package-install') ? 'enabled' : 'disabled (use --allow-package-install)'}`)
-  console.log(`  Authorization:   ${pending.code}  (one-time, expires in ~${expiresIn} minutes)`)
+  console.log(`  Authorization:   ${pending ? `${pending.code}  (one-time, expires in ~${Math.max(0, Math.round((pending.expiresAt - Date.now()) / 60_000))} minutes)` : 'disabled (local development)'}`)
   console.log('')
-  console.log('在浏览器打开 Inspector UI 并输入上面的授权码，即可解锁报告与源码访问。')
+  console.log(pending ? '在浏览器打开 Inspector UI 并输入上面的授权码，即可解锁报告与源码访问。' : '授权校验已跳过，仅建议用于绑定 127.0.0.1 的本地开发。')
   console.log('Press Ctrl+C to stop.')
   const shutdown = async () => {
     await bridge.close()

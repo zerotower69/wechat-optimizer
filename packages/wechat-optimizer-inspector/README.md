@@ -83,6 +83,8 @@ Inspector 自动读取当前工作目录下的固定缓存目录，不再接受 
 
 `wechat-inspector-legacy run` 只提供旧版静态报告服务；源码映射、授权和实时更新需要连接 Bridge：
 
+本机开发可使用 `wechat-inspector web --no-auth` 跳过授权码。该选项只应与默认的 `127.0.0.1` 监听地址一起使用；绑定局域网或共享机器时应保留默认授权校验。
+
 1. 在小程序工程启动 Bridge：
 
    ```bash

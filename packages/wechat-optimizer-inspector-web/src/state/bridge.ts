@@ -36,7 +36,7 @@ export function resolveConnectedPhase(authorization: BridgeAuthorizationStatus):
 }
 
 export function resolveBrowserAuthorization(authorization: BridgeAuthorizationStatus, hasToken: boolean): BridgeAuthorizationStatus {
-  if (authorization.status === 'authorized' && !hasToken)
+  if (authorization.status === 'authorized' && authorization.required !== false && !hasToken)
     return { status: 'revoked' }
   return authorization
 }

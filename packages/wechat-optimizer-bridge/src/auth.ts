@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 
 export interface AuthorizationOptions {
   projectRoot: string
+  enabled?: boolean
   codeTtlMs?: number
   tokenTtlMs?: number
   maxAttempts?: number
@@ -9,6 +10,7 @@ export interface AuthorizationOptions {
 
 export interface AuthorizationStatus {
   status: 'pending' | 'authorized' | 'revoked'
+  required?: boolean
   expiresAt?: number
 }
 
@@ -51,6 +53,8 @@ export class AuthorizationManager {
   }
 
   verify(token: string | undefined, origin?: string): boolean {
+    if (this.options.enabled === false)
+      return true
     const session = this.session
     if (!token || !session || session.expiresAt <= Date.now())
       return false
@@ -63,6 +67,8 @@ export class AuthorizationManager {
   }
 
   status(): AuthorizationStatus {
+    if (this.options.enabled === false)
+      return { status: 'authorized', required: false }
     if (this.session && this.session.expiresAt > Date.now())
       return { status: 'authorized', expiresAt: this.session.expiresAt }
     if (this.pending && this.pending.expiresAt > Date.now())
