@@ -27,6 +27,20 @@ describe('subpackage registry', () => {
     ])
   })
 
+  it('reuses an explicit nested subpackage root when adding packages to the same group', () => {
+    const registry = createSubpackageRegistry(['xiaoe-decoration/packages/basic'])
+
+    // 策略 resolve 阶段：groupId 是逻辑名，显式 root 指向嵌套装修分包。
+    expect(registry.resolveGroup('uview', 'xiaoe-decoration/packages/basic')).toBe('xiaoe-decoration/packages/basic')
+    // addPackage 只拿到 groupId（没有 explicitRoot），必须复用已解析的嵌套 root，
+    // 而不是 deriveRoot 成 pages-uview（那会与首次解析冲突）。
+    registry.addPackage('uview', '@xiaoe/uview')
+
+    expect(registry.records()).toEqual([
+      { groupId: 'uview', root: 'xiaoe-decoration/packages/basic', status: 'reused', packages: ['@xiaoe/uview'] },
+    ])
+  })
+
   it('writes only automatically added groups to the generated app.json', () => {
     const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-optimizer-pages-'))
     temporaryDirectories.push(distDir)

@@ -146,6 +146,28 @@ function getNodeModuleInfo(relativePath: string) {
   }
 }
 
+/**
+ * 解析文件归属的分包 root。
+ *
+ * 分包 root 可能是多级路径（如 `xiaoe-decoration/packages/basic`），因此必须按
+ * 完整路径前缀匹配，并对嵌套/重叠 root 取最长匹配；只取路径第一段会得到
+ * `xiaoe-decoration`，匹配不到完整 root，从而把分包内文件误判为主包。
+ */
+function resolveSubpackageRoot(relativePath: string, subpackageRoots: ReadonlyMap<string, boolean>) {
+  let matched: string | undefined
+  for (const root of subpackageRoots.keys()) {
+    if (!root) {
+      continue
+    }
+    if (relativePath === root || relativePath.startsWith(`${root}/`)) {
+      if (matched === undefined || root.length > matched.length) {
+        matched = root
+      }
+    }
+  }
+  return matched
+}
+
 function classifyArtifactFile(relativePath: string, subpackageRoots: ReadonlyMap<string, boolean>): ArtifactDependencyNode {
   const nodeModuleInfo = getNodeModuleInfo(relativePath)
   if (nodeModuleInfo) {
@@ -158,10 +180,7 @@ function classifyArtifactFile(relativePath: string, subpackageRoots: ReadonlyMap
     }
   }
 
-  const firstSegment = relativePath.split('/')[0]
-  const subpackageRoot = subpackageRoots.has(firstSegment)
-    ? firstSegment
-    : undefined
+  const subpackageRoot = resolveSubpackageRoot(relativePath, subpackageRoots)
   return {
     id: relativePath,
     scope: subpackageRoot ? 'subpackage' : 'main',

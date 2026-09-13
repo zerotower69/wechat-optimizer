@@ -78,9 +78,14 @@ export function createSubpackageRegistry(existingRoots: readonly string[]): Subp
   }
 
   const addPackage = (groupId: string, packageName: string) => {
-    const root = resolveGroup(groupId)
-    recordsByGroup.get(normalizeRoot(groupId))?.packages.add(packageName)
-    groupsByRoot.set(root, normalizeRoot(groupId))
+    const normalizedGroupId = normalizeRoot(groupId)
+    // addPackage 只有 groupId 而没有 resolveGroup 时的 explicitRoot，因此必须复用
+    // 已解析分组的目标 root。否则重新 resolveGroup(groupId) 会把显式嵌套 root
+    // （如 xiaoe-decoration/packages/basic）误推导成 pages-xxx，与首次解析冲突。
+    const existingRecord = recordsByGroup.get(normalizedGroupId)
+    const root = existingRecord?.root ?? resolveGroup(groupId)
+    recordsByGroup.get(normalizedGroupId)?.packages.add(packageName)
+    groupsByRoot.set(root, normalizedGroupId)
   }
 
   const records = () => [...recordsByGroup.values()]

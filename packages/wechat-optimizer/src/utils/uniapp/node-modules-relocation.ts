@@ -230,8 +230,13 @@ function hasMainPackageReference(distDir: string, packageName: string, targetSub
     if (relativePath.includes('/node-modules/') || relativePath.startsWith('node-modules/')) {
       return false
     }
-    const subpackage = relativePath.split('/')[0]
-    return !targetSubpackages.has(subpackage)
+    // 嵌套分包 root（如 xiaoe-decoration/packages/basic）必须按完整路径前缀匹配：
+    // 只取第一段会得到 xiaoe-decoration，无法匹配完整 root，从而把目标分包内部的
+    // 引用误判为「主包仍引用」，导致 removeIfUnused 跳过主包副本清理。
+    const inTargetSubpackage = [...targetSubpackages].some(
+      subpackage => relativePath === subpackage || relativePath.startsWith(`${subpackage}/`),
+    )
+    return !inTargetSubpackage
   })
 
   return files.some(filePath => fs.readFileSync(filePath, 'utf8').includes(marker))
@@ -242,6 +247,24 @@ function mergeMainCopy(current: MainCopyPolicy, next: MainCopyPolicy) {
     throw new Error(`[optimization] conflicting mainCopy policies: ${current} and ${next}`)
   }
   return next === 'removeIfUnused' ? current : next
+}
+
+/**
+ * 回收删除包后空置的上级目录（如作用域目录 `@scope/`）。
+ *
+ * `removeIfUnused` 只删除包目录本身（如 `node-modules/@scope/pkg`），作用域目录会被
+ * 留下成为空壳。这里自下而上回收空目录：只删空目录，遇到非空目录立即停止，且不会
+ * 越过 `node-modules` 边界。
+ */
+function pruneEmptyPackageParents(distDir: string, packageName: string) {
+  const segments = packageName.split('/').filter(Boolean)
+  for (let depth = segments.length - 1; depth >= 1; depth--) {
+    const parentDir = path.join(distDir, 'node-modules', ...segments.slice(0, depth))
+    if (!fs.existsSync(parentDir) || fs.readdirSync(parentDir).length > 0) {
+      break
+    }
+    fs.rmdirSync(parentDir)
+  }
 }
 
 function expandRelocationPlans(distDir: string, plans: readonly NodeModulesRelocationPlan[]) {
@@ -321,6 +344,7 @@ export function relocateNodeModulesPackages(options: NodeModulesRelocationOption
       && !hasMainPackageReference(distDir, plan.packageName, plan.subpackages)
     if (shouldRemove) {
       fs.rmSync(sourcePath, { recursive: true, force: true })
+      pruneEmptyPackageParents(distDir, plan.packageName)
       result.removed++
     }
   }

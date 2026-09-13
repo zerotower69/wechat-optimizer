@@ -106,6 +106,50 @@ describe('artifact dependency graph', () => {
     ]))
   })
 
+  it('classifies files under a nested subpackage root as subpackage instead of main', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-artifact-nested-'))
+    temporaryDirectories.push(distDir)
+
+    writeFile(distDir, 'app.json', JSON.stringify({
+      subPackages: [{ root: 'xiaoe-decoration/packages/basic', pages: ['pages/index'] }],
+    }))
+    writeFile(distDir, 'common/vendor.js', '')
+    writeFile(distDir, 'xiaoe-decoration/packages/basic/components/richtext.js', 'require("../../../common/vendor.js")')
+
+    const snapshot = buildArtifactDependencyGraphSnapshot(distDir)
+    const nestedNode = snapshot.nodes.find(node => node.id === 'xiaoe-decoration/packages/basic/components/richtext.js')
+
+    expect(nestedNode).toMatchObject({
+      scope: 'subpackage',
+      subpackageRoot: 'xiaoe-decoration/packages/basic',
+    })
+    // 只取路径第一段会得到 xiaoe-decoration，匹配不到完整 root，从而误判为主包。
+    expect(nestedNode).not.toMatchObject({ scope: 'main' })
+  })
+
+  it('prefers the longest matching root when subpackage roots overlap', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-artifact-overlap-'))
+    temporaryDirectories.push(distDir)
+
+    writeFile(distDir, 'app.json', JSON.stringify({
+      subPackages: [
+        { root: 'xiaoe-decoration', pages: ['index'] },
+        { root: 'xiaoe-decoration/packages/basic', pages: ['index'] },
+      ],
+    }))
+    writeFile(distDir, 'xiaoe-decoration/packages/basic/components/richtext.js', '')
+
+    const snapshot = buildArtifactDependencyGraphSnapshot(distDir)
+
+    expect(snapshot.nodes).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id: 'xiaoe-decoration/packages/basic/components/richtext.js',
+        scope: 'subpackage',
+        subpackageRoot: 'xiaoe-decoration/packages/basic',
+      }),
+    ]))
+  })
+
   it('scans WXS files and resolves their relative modules', () => {
     const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-artifact-wxs-'))
     temporaryDirectories.push(distDir)
