@@ -1,0 +1,4 @@
+# Add the read-only WeChat optimizer tools to a DSH web profile.
+- insert:
+    - id: wechat-optimizer
+      name: '@kaitow/dsh-plugin-wechat-optimizer'
