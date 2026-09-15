@@ -1,7 +1,7 @@
 {
   "name": "@kaitow/wechat-optimizer-core",
   "type": "module",
-  "version": "1.0.0-alpha.3",
+  "version": "1.0.1",
   "description": "Shared configuration, report, diagnostics, and source-mapping contracts for uni-app optimizer tools",
   "author": {
     "name": "zerotower",

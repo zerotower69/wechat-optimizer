@@ -1,7 +1,7 @@
 {
   "name": "@kaitow/wechat-optimizer-bridge",
   "type": "module",
-  "version": "1.0.0-alpha.3",
+  "version": "1.0.1",
   "description": "Local HTTP and WebSocket bridge for uni-app optimizer inspector",
   "author": {
     "name": "zerotower",
