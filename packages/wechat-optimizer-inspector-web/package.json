@@ -1,7 +1,7 @@
 {
   "name": "@kaitow/wechat-optimizer-inspector-web",
   "type": "module",
-  "version": "1.0.2-alpha.0",
+  "version": "1.0.2-alpha.1",
   "description": "Vue 3 + vue-router + TSX online Inspector UI for @kaitow/wechat-optimizer-bridge",
   "author": {
     "name": "zerotower",
