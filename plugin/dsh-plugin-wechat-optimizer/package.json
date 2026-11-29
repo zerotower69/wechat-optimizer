@@ -10,8 +10,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
-    "directory": "plugin/dsh-plugin-wechat-optimizer"
+    "url": "git+https://github.com/zerotower69/wechat-optimizer.git"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
@@ -32,9 +31,17 @@
       "require": "./dist/protocol.cjs"
     }
   },
-  "files": ["LICENSE", "README.md", "CHANGELOG.md", "cordis.patch.yml", "dist"],
+  "files": [
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md",
+    "cordis.patch.yml",
+    "dist"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "inject": [],
       "platform": "web"
@@ -44,7 +51,9 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "engines": { "node": ">=14.18.0" },
+  "engines": {
+    "node": ">=14.18.0"
+  },
   "scripts": {
     "build": "tsdown src/index.ts src/client.ts src/protocol.ts --format esm,cjs --dts --target es2019 --external @deepseek-ai/cordis --external @deepseek-ai/dsh-tools --external @deepseek-ai/schemastery && node scripts/wrap-client.mjs",
     "test": "vitest run",

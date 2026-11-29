@@ -10,8 +10,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
-    "directory": "packages/wechat-artifact-analyzer"
+    "url": "git+https://github.com/zerotower69/wechat-optimizer.git"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",

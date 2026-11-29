@@ -10,8 +10,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zerotower69/SDWP-SYSTEM.git",
-    "directory": "packages/wechat-optimizer-webpack"
+    "url": "git+https://github.com/zerotower69/wechat-optimizer.git"
   },
   "keywords": [
     "wechat",
