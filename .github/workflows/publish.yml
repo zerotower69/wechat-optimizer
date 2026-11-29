@@ -32,14 +32,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build workspace
+        run: pnpm build
+
+      # 校验依赖构建产物（check-publish-manifests 检查 exports/main/dist 入口），必须在 build 之后
       - name: Verify tag and package versions
         run: |
           test "$GITHUB_REF_TYPE" = tag
           test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./packages/wechat-optimizer-core/package.json').version")"
           node scripts/check-publish-manifests.mjs
-
-      - name: Build workspace
-        run: pnpm build
 
       - name: Publish packages
         run: |
