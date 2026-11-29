@@ -294,6 +294,81 @@ function expandRelocationPlans(distDir: string, plans: readonly NodeModulesReloc
   return [...expanded.values()]
 }
 
+/**
+ * 主包存留判定：从「不属于任何计划包」的产物文件出发，沿 require / import /
+ * usingComponents 的相对与绝对引用做传递闭包。落进计划包主目录的引用会把该包
+ * 标记为保留（被保留包自身的引用继续向外扩散）。
+ *
+ * 背景：removeIfUnused 原先只按「node-modules/<pkg>」字面标记扫描，且跳过
+ * node-modules 内的文件，导致 ../sdk/index.js 这类相对引用漏判——主副本被删、
+ * 存留产物运行时 require 悬空。已搬移包的副本引用在此之前已重写为分包内路径，
+ * 不会误保留。
+ */
+function collectReferenceRequests(filePath: string, content: string): string[] {
+  const requests: string[] = []
+  // 相对引用：require('../x') / import './y' / usingComponents: "../z"
+  for (const match of content.matchAll(/(['"])(\.{0,2}\/[^'"]+)\1/g))
+    requests.push(match[2])
+  // 绝对引用：uni 产物的 /node-modules/... 形态
+  for (const match of content.matchAll(/(['"])\/([^'"]+)\1/g))
+    requests.push(`/${match[2]}`)
+  return requests
+}
+
+function resolveMainPackageOfReference(distDir: string, filePath: string, request: string): string | undefined {
+  const target = request.startsWith('/')
+    ? path.join(distDir, request)
+    : path.resolve(path.dirname(filePath), request)
+  if (!isWithin(distDir, target)) {
+    return undefined
+  }
+  const packageName = getNodeModulesPackageForPath(distDir, target)
+  if (!packageName) {
+    return undefined
+  }
+  return isWithin(packagePath(distDir, packageName), target) ? packageName : undefined
+}
+
+function computeRetainedMainPackages(distDir: string, plans: readonly NodeModulesRelocationPlan[]): Set<string> {
+  const planPackages = new Set(plans
+    .map(plan => normalizePackageName(plan.packageName))
+    .filter((name): name is string => !!name))
+  const retained = new Set<string>()
+  const visited = new Set<string>()
+  const queue: string[] = []
+
+  for (const file of collectFiles(distDir, new Set(['.js', '.json']))) {
+    const owner = getNodeModulesPackageForPath(distDir, file)
+    // 计划包自身文件不作为起点：只有当包被判定保留后，其文件才加入传播队列
+    if (owner && planPackages.has(owner))
+      continue
+    queue.push(file)
+  }
+
+  while (queue.length > 0) {
+    const file = queue.shift()!
+    if (visited.has(file))
+      continue
+    visited.add(file)
+    let content: string
+    try {
+      content = fs.readFileSync(file, 'utf8')
+    }
+    catch {
+      continue
+    }
+    for (const request of collectReferenceRequests(file, content)) {
+      const packageName = resolveMainPackageOfReference(distDir, file, request)
+      if (!packageName || !planPackages.has(packageName) || retained.has(packageName))
+        continue
+      retained.add(packageName)
+      queue.push(...collectFiles(packagePath(distDir, packageName), new Set(['.js', '.json'])))
+    }
+  }
+
+  return retained
+}
+
 export function relocateNodeModulesPackages(options: NodeModulesRelocationOptions): NodeModulesRelocationResult {
   const { distDir, plans, log = () => {} } = options
   const result: NodeModulesRelocationResult = { moved: 0, removed: 0, skipped: 0 }
@@ -335,12 +410,15 @@ export function relocateNodeModulesPackages(options: NodeModulesRelocationOption
     }
   }
 
+  const retainedMainPackages = computeRetainedMainPackages(distDir, expandedPlans)
+
   for (const plan of expandedPlans) {
     const sourcePath = packagePath(distDir, plan.packageName)
     if (!fs.existsSync(sourcePath)) {
       continue
     }
     const shouldRemove = plan.mainCopy === 'removeIfUnused'
+      && !retainedMainPackages.has(plan.packageName)
       && !hasMainPackageReference(distDir, plan.packageName, plan.subpackages)
     if (shouldRemove) {
       fs.rmSync(sourcePath, { recursive: true, force: true })

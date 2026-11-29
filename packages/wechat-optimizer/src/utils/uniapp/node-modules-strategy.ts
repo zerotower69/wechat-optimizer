@@ -103,6 +103,7 @@ export function resolveNodeModulesStrategy(
 export function createNodeModulesRelocationPlan(
   result: StrategyResult,
   currentPackageName: string | undefined,
+  includeCurrentPackage = false,
 ): ResolvedNodeModulesRelocationPlan | undefined {
   const move = result.move
   const subpackages = move?.subpackages ?? result.subpackages
@@ -110,18 +111,27 @@ export function createNodeModulesRelocationPlan(
     return undefined
   }
 
-  const packageNames = new Set<string>()
-  if (move) {
-    move.packages?.forEach(packageName => packageNames.add(packageName))
-    const includeCurrentPackage = move.includeCurrentPackage ?? !move.packages?.length
-    if (includeCurrentPackage && currentPackageName) {
-      packageNames.add(currentPackageName)
+  // 物理搬移必须显式声明 move；仅判 chunk 归属（chunk-only）不触发产物搬移。
+  // includeCurrentPackage 供内部自动模式显式放行当前包（主副本保守保留）。
+  if (!move) {
+    if (!includeCurrentPackage || !currentPackageName) {
+      return undefined
     }
-    move.additionalPackages?.forEach(packageName => packageNames.add(packageName))
+    return {
+      packageNames: [currentPackageName],
+      subpackages,
+      dependencies: 'direct',
+      mainCopy: 'keep',
+    }
   }
-  else if (currentPackageName) {
+
+  const packageNames = new Set<string>()
+  move.packages?.forEach(packageName => packageNames.add(packageName))
+  const shouldIncludeCurrent = move.includeCurrentPackage ?? !move.packages?.length
+  if (shouldIncludeCurrent && currentPackageName) {
     packageNames.add(currentPackageName)
   }
+  move.additionalPackages?.forEach(packageName => packageNames.add(packageName))
 
   if (packageNames.size === 0) {
     return undefined
@@ -129,7 +139,7 @@ export function createNodeModulesRelocationPlan(
   return {
     packageNames: [...packageNames],
     subpackages,
-    dependencies: move?.dependencies ?? 'direct',
-    mainCopy: move?.mainCopy ?? 'removeIfUnused',
+    dependencies: move.dependencies ?? 'direct',
+    mainCopy: move.mainCopy ?? 'removeIfUnused',
   }
 }

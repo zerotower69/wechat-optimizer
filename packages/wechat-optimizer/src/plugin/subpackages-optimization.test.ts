@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 describe('subpackage optimization artifact groups', () => {
-  it('relocates configured artifacts, rewrites references, and registers the generated subpackage', () => {
+  it.each([true, false])('honors the manifest switch for artifact relocation (%s)', (enabled) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-artifact-plugin-'))
     temporaryDirectories.push(root)
     const inputDir = path.join(root, 'src')
@@ -35,7 +35,7 @@ describe('subpackage optimization artifact groups', () => {
     fs.mkdirSync(path.join(outputDir, 'pages/index'), { recursive: true })
     fs.mkdirSync(inputDir, { recursive: true })
     fs.writeFileSync(path.join(inputDir, 'manifest.json'), JSON.stringify({
-      'mp-weixin': { optimization: { subPackages: true } },
+      'mp-weixin': { optimization: { subPackages: enabled } },
     }))
     fs.writeFileSync(path.join(inputDir, 'pages.json'), JSON.stringify({
       pages: [{ path: 'pages/index/index' }],
@@ -62,7 +62,12 @@ describe('subpackage optimization artifact groups', () => {
     ;(plugin.buildStart as () => void)()
     ;(plugin.closeBundle as () => void)()
 
-    expect(fs.existsSync(path.join(outputDir, 'wxcomponents/sdk'))).toBe(false)
+    expect(fs.existsSync(path.join(outputDir, 'wxcomponents/sdk'))).toBe(!enabled)
+    if (!enabled) {
+      expect(JSON.parse(fs.readFileSync(path.join(outputDir, 'app.json'), 'utf8')).subPackages).toBeUndefined()
+      return
+    }
+
     expect(fs.existsSync(path.join(outputDir, 'pages-sdk/wxcomponents/sdk/index.js'))).toBe(true)
     expect(fs.readFileSync(path.join(outputDir, 'pages/index/index.json'), 'utf8')).toContain('/pages-sdk/wxcomponents/sdk/index')
     expect(JSON.parse(fs.readFileSync(path.join(outputDir, 'app.json'), 'utf8')).subPackages).toContainEqual({

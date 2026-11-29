@@ -102,6 +102,8 @@ export function SubPackagesOptimization(
   function moduleIdProcessor(id: string, removeQuery = true) {
     return _moduleIdProcessor(id, getUniInputDir(), removeQuery)
   }
+  // 相对项目根的路径前缀（通常为 'src/'），用于还原「相对 inputDir」的模块路径
+  const inputDirSegment = `${path.basename(inputDir)}/`
   const classifyModule = (id: string, normalizedId: string) => {
     const virtual = parseVirtualModule(id).descriptor
     if (virtual) {
@@ -114,15 +116,45 @@ export function SubPackagesOptimization(
           virtualType: virtual.type,
         }
       }
+      // 非 independent 的虚拟页面/组件：按 payload 里的源文件路径归属分包。
+      // 修复前一律判给 main，导致所有模块的 importer 闭包都含「主包入口」，
+      // packageSplit 的 defaultChunk 永远不触发（moved=0，特性形同虚设）。
+      const payloadPath = normalizePath(virtual.filepath)
+      const payloadRelative = path.isAbsolute(payloadPath)
+        ? normalizePath(path.relative(getUniInputDir(), payloadPath))
+        : payloadPath
+      const payloadRoot = [...normalSubPackageRoots].find(
+        root => payloadRelative === root.replace(/\/$/, '') || payloadRelative.startsWith(root),
+      )
+      if (payloadRoot) {
+        return {
+          scope: 'subpackage' as const,
+          subpackageRoot: payloadRoot,
+          isVirtual: true as const,
+          virtualType: virtual.type,
+        }
+      }
       return {
         scope: 'main' as const,
         isVirtual: true as const,
         virtualType: virtual.type,
       }
     }
-    const subpackageRoot = [...normalSubPackageRoots].find(root => normalizedId.indexOf(root) === 0)
+    // 修复：归一化到「相对 inputDir」再比对。normalizedId 由 moduleIdProcessor 产生，
+    // 只剥掉了 rootDir（项目根），因此形如 src/pages-homepage/...，而分包 root 是
+    // pages-homepage，indexOf(...)===0 永不成立 —— 结果所有非虚拟模块都判成 main，
+    // 兜底分支再把分包源码按 src/... 塞进主包，造成主包 require 分包（启动崩溃）。
+    const inputRelative = normalizedId.startsWith(inputDirSegment) ? normalizedId.slice(inputDirSegment.length) : normalizedId
+    const subpackageRoot = [...normalSubPackageRoots].find(root => inputRelative.indexOf(root) === 0)
     if (subpackageRoot) {
-      return { scope: 'subpackage' as const, subpackageRoot, isVirtual: false as const }
+      // 分包 workspace 自装的 npm 副本：scope 归分包，同时带出包名供声明式策略匹配
+      const isNodeModulesCopy = inputRelative.includes('/node_modules/') || inputRelative.startsWith('node_modules/')
+      return {
+        scope: 'subpackage' as const,
+        subpackageRoot,
+        nodeModulePackage: isNodeModulesCopy ? getNodeModulePackage(inputRelative) : undefined,
+        isVirtual: false as const,
+      }
     }
 
     const isNodeModules = normalizedId.startsWith('node_modules/') || normalizedId.includes('/node_modules/')
@@ -346,10 +378,16 @@ export function SubPackagesOptimization(
           const filename = normalizedId.split('?')[0]
 
           let mainFlag: false | string = false
+          // 该模块是否被主包（含主包入口/页面/组件）静态引用，兜底分支据此决定归属
+          let mainReferenced = false
 
           // #region ⚠️ 以下代码是分包优化的核心逻辑
           // 处理项目内的js,ts文件 | 兼容 json 文件，import json 会被处理成 js 模块
-          const isOptimizableModule = EXTNAME_JS_RE.test(filename)
+          // .vue?vue&type=script 组件脚本与 js/ts 同属可优化模块（uni 侧经 isVueJs 并入
+          // common/vendor）。修复前只按去 query 的 filename 匹配扩展名，.vue 脚本永远
+          // 不算可优化，分包组件的脚本逻辑因此始终留在主包 vendor。
+          const isVueScriptModule = /\.n?vue\?/.test(normalizedId)
+          const isOptimizableModule = (EXTNAME_JS_RE.test(filename) || isVueScriptModule)
             && (filename.startsWith(normalizePath(inputDir)) || filename.includes('node_modules'))
 
           if (isOptimizableModule) {
@@ -362,6 +400,7 @@ export function SubPackagesOptimization(
               const { placement } = strategyAnalysis
               const currentNode = dependencyGraph.getNode(id)
               const newMatchSubPackages = new Set(placement.subpackages)
+              mainReferenced = placement.isMainReferenced
 
               // Uni 的默认分包规则可能将根目录源码收敛到分包 vendor。
               // 该模块仍会被主包 chunk 静态引用时，会生成 common/vendor -> subpackage/vendor，
@@ -381,7 +420,12 @@ export function SubPackagesOptimization(
 
               let defaultChunk: string | undefined
               // 引用图谱中只找到一个子包的引用，并且没有出现主包的组件以及入口文件(main.{ts|js})，且没有被三方组件库引用，则说明只归属该子包
-              if (!placement.isEntry && !placement.isMainReferenced && newMatchSubPackages.size === 1 && !placement.hasMainComponent && !placement.hasNodeModuleComponent) {
+              // 只对 npm 依赖模块做自动判包：页面/组件脚本（.vue?）与项目源码留在主包
+              // vendor。它们由 uni 的 per-file/entry chunk 承载，搬进分包会产生
+              // 主包 -> 分包 的 chunk 环（rollup "Circular chunk"），实测使构建退化到
+              // 十几分钟且运行期跨包 require 报错。
+              const isNodeModulesModule = filename.includes('/node_modules/')
+              if (nodeModulesStrategies.length === 0 && isNodeModulesModule && !placement.isEntry && !placement.isMainReferenced && newMatchSubPackages.size === 1 && !placement.hasMainComponent && !placement.hasNodeModuleComponent) {
                 const subpackage = newMatchSubPackages.values().next().value
                 defaultChunk = `${subpackage}/common/vendor`
               }
@@ -404,7 +448,11 @@ export function SubPackagesOptimization(
                 return 'common/vendor'
               }
 
-              if (nodeModulesStrategies.length > 0 && currentNode.scope === 'node-modules') {
+              // 配置了声明式策略后，自动判包（defaultChunk）收敛为仅策略驱动：
+              // 策略未覆盖的模块维持 uni 原归属，避免无约束自动搬移引发
+              // 主包/分包双向 chunk 循环（实测 50 条 Circular chunk，渲染退化到 30 分钟）。
+              if (nodeModulesStrategies.length > 0 && (currentNode.scope === 'node-modules'
+                || (currentNode.scope === 'subpackage' && filename.includes('/node_modules/')))) {
                 const resolvedStrategy = resolveNodeModulesStrategy(
                   nodeModulesStrategies,
                   createNodeModulesStrategyContext({
@@ -498,13 +546,41 @@ export function SubPackagesOptimization(
 
               if (moduleInfo) {
                 const clearId = moduleIdProcessor(moduleInfo.id)
+                const fallbackScope = getStaticDependencyGraph(meta).getNode(moduleInfo.id).scope
 
-                if (mainFlag === id && !moduleInfo.isEntry && getStaticDependencyGraph(meta).getNode(moduleInfo.id).scope !== 'node-modules') {
+                // 修复：分包组件门面（无 query 的 .vue）uniResult=undefined，rollup 默认
+                // 把它跟进了主包引用链，而其 script/style 判给分包 vendor，形成
+                // 主包vendor -> 分包vendor 循环（Circular chunk，渲染退化十几分钟）。
+                // 显式按组件产物路径落 chunk，门面与 script/style 同包，壳 js 由 uni 对齐。
+                if (nodeModulesStrategies.length === 0 && fallbackScope === 'subpackage' && filename.endsWith('.vue')) {
+                  const facadeChunk = clearId.replace('/node_modules/', '/node-modules/')
+                  logOptimization('moved', `${facadeChunk} <- ${filename} [subpackage-component-facade]`)
+                  recordModulePlacement(id, {
+                    chunk: facadeChunk,
+                    reason: 'subpackage-component-facade',
+                  })
+                  return facadeChunk
+                }
+                const isMainReferenced = mainReferenced
+                if (mainFlag === id && !moduleInfo.isEntry && fallbackScope === 'main') {
                   recordModulePlacement(id, {
                     chunk: clearId,
                     reason: 'main-source-fallback',
                   })
                   return clearId
+                }
+
+                // 修复：分包内模块（src/<分包>/node_modules 等，scope=subpackage）走到这里
+                // 说明无法安全判给该分包（主包或多个分包在引用它）。按源码路径 clearId 落
+                // chunk 会把文件放进分包目录，而主包 common/vendor 仍在 require 它 ——
+                // 微信禁止主包同步 require 分包，启动即报错。保守回主包 vendor。
+                if (nodeModulesStrategies.length === 0 && mainFlag === id && !moduleInfo.isEntry && fallbackScope === 'subpackage' && isMainReferenced) {
+                  logOptimization('common-fallback', `common/vendor <- ${filename} [unsafe-subpackage-source-fallback]`)
+                  recordModulePlacement(id, {
+                    chunk: 'common/vendor',
+                    reason: 'unsafe-subpackage-source-fallback',
+                  })
+                  return 'common/vendor'
                 }
               }
             }
@@ -551,7 +627,38 @@ export function SubPackagesOptimization(
         }
       }
     },
-    generateBundle() {
+    generateBundle(_options, bundle) {
+      // [psy-diag] 定位「主包 chunk -> 分包 chunk」依赖的具体模块对：
+      // 渲染期跨 chunk require 没有对应的静态 import 边（动态导入/插件注入等），
+      const psyBundle = bundle as Record<string, { type: string, fileName: string, imports: string[], modules: Record<string, unknown> }>
+      const psyChunkOfModule = new Map<string, string>()
+      for (const psyChunk of Object.values(psyBundle)) {
+        if (psyChunk.type !== 'chunk')
+          continue
+        for (const psyMid of Object.keys(psyChunk.modules || {})) psyChunkOfModule.set(psyMid, psyChunk.fileName)
+      }
+      for (const psyChunk of Object.values(psyBundle)) {
+        if (psyChunk.type !== 'chunk')
+          continue
+        const fromSub = [...normalSubPackageRoots].some(r => psyChunk.fileName === r.replace(/\/$/, '') || psyChunk.fileName.startsWith(r))
+        if (fromSub)
+          continue
+        for (const psyDep of psyChunk.imports || []) {
+          const toSub = [...normalSubPackageRoots].some(r => psyDep === r.replace(/\/$/, '') || psyDep.startsWith(r))
+          if (!toSub)
+            continue
+          logger.info(`[psy-diag] 主包 chunk ${psyChunk.fileName} -> 分包 chunk ${psyDep}`, false)
+          const psyDepChunk = psyBundle[psyDep] as { modules: Record<string, unknown> } | undefined
+          for (const psyMid of Object.keys(psyDepChunk?.modules || {})) {
+            for (const psyImp of staticDependencyGraph?.getNode(psyMid)?.importers ?? []) {
+              if (psyChunkOfModule.get(psyImp) === psyChunk.fileName) {
+                const psyShort = (x: string) => x.slice(x.indexOf('psychology-mp') + 14)
+                logger.info(`[psy-diag]   元凶 ${psyShort(psyImp)} => ${psyShort(psyMid)}`, false)
+              }
+            }
+          }
+        }
+      }
       // Some uni-app builds do not call manualChunks. Build the graph from the
       // Rollup module context so report generation does not silently publish an empty graph.
       if (!staticDependencyGraph)
@@ -577,6 +684,12 @@ export function SubPackagesOptimization(
       }
     },
     closeBundle() {
+      // 尊重 manifest 的 optimization.subPackages 开关：关闭时组件搬移、分包注册
+      // 与报告全部跳过，不得触碰构建产物。
+      if (process.env.UNI_OPT_TRACE !== 'true') {
+        return
+      }
+
       if (nodeModulesRelocationTargets.size > 0) {
         const result = relocateNodeModulesPackages({
           distDir: getUniOutputDir(),
@@ -649,24 +762,39 @@ export function SubPackagesOptimization(
         }
       }
 
-      const stages: OptimizationGraphStages = {
-        ...(beforeDependencyGraphSnapshot ? { before: beforeDependencyGraphSnapshot } : {}),
-        ...(planDependencyGraphSnapshot ? { plan: planDependencyGraphSnapshot } : {}),
-        after: buildArtifactDependencyGraphSnapshot(getUniOutputDir()),
+      // 报告默认关闭：未显式开启任何报告项时，不做 dist 全量扫描与序列化；
+      // 开启时也以异步方式写出，绝不阻塞构建收尾。
+      const psyReportEnabled = report.graph.source || report.graph.before || report.graph.plan
+        || report.graph.after || report.graph.artifact || report.decisions
+      if (!psyReportEnabled) {
+        return
       }
-      const sourceGraph = beforeDependencyGraphSnapshot ? toSourceDependencyGraph(beforeDependencyGraphSnapshot) : undefined
-      const artifactGraph = stages.after
-      emitOptimizationReports({
-        rootDir: getRootDir(),
-        options: report,
-        graph: planDependencyGraphSnapshot,
-        sourceGraph,
-        provenance: sourceGraph && planDependencyGraphSnapshot && artifactGraph
-          ? buildDependencyProvenanceReport(sourceGraph, planDependencyGraphSnapshot, artifactGraph)
-          : undefined,
-        stages,
-        decisions: strategyDecisions,
-      })
+      // [psy-report-skip]
+      setTimeout(() => {
+        try {
+          const stages: OptimizationGraphStages = {
+            ...(beforeDependencyGraphSnapshot ? { before: beforeDependencyGraphSnapshot } : {}),
+            ...(planDependencyGraphSnapshot ? { plan: planDependencyGraphSnapshot } : {}),
+            after: buildArtifactDependencyGraphSnapshot(getUniOutputDir()),
+          }
+          const sourceGraph = beforeDependencyGraphSnapshot ? toSourceDependencyGraph(beforeDependencyGraphSnapshot) : undefined
+          const artifactGraph = stages.after
+          emitOptimizationReports({
+            rootDir: getRootDir(),
+            options: report,
+            graph: planDependencyGraphSnapshot,
+            sourceGraph,
+            provenance: sourceGraph && planDependencyGraphSnapshot && artifactGraph
+              ? buildDependencyProvenanceReport(sourceGraph, planDependencyGraphSnapshot, artifactGraph)
+              : undefined,
+            stages,
+            decisions: strategyDecisions,
+          })
+        }
+        catch (psyError) {
+          logger.warn(`[report] 报告生成失败（不影响构建产物）: ${psyError instanceof Error ? psyError.message : String(psyError)}`)
+        }
+      }, 0)
     },
   }
 }

@@ -47,6 +47,35 @@ describe('relocateNodeModulesPackages', () => {
       .toContain('../../../../../common/vendor.js')
   })
 
+  it('keeps relocated main copies referenced transitively from retained artifacts', () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-relocation-'))
+    temporaryDirectories.push(distDir)
+
+    const files = {
+      'node-modules/retained/index.js': 'require("../sdk/index.js")',
+      'node-modules/sdk/index.js': '',
+      'node-modules/sdk/index.json': '{"usingComponents":{"child":"../child/index"}}',
+      'node-modules/child/index.json': '{}',
+      'node-modules/unused/index.js': '',
+    }
+    for (const [file, content] of Object.entries(files)) {
+      const target = path.join(distDir, file)
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      fs.writeFileSync(target, content)
+    }
+
+    // 先处理被依赖包，验证清理结果与迁移计划的顺序无关。
+    const result = relocateNodeModulesPackages({
+      distDir,
+      plans: ['child', 'sdk', 'unused'].map(packageName => ({ packageName, subpackages: ['pages-demo'] })),
+    })
+
+    expect(result).toEqual({ moved: 3, removed: 1, skipped: 0 })
+    expect(fs.existsSync(path.join(distDir, 'node-modules/sdk/index.js'))).toBe(true)
+    expect(fs.existsSync(path.join(distDir, 'node-modules/child/index.json'))).toBe(true)
+    expect(fs.existsSync(path.join(distDir, 'pages-demo/node-modules/child/index.json'))).toBe(true)
+  })
+
   it('keeps the scope directory when a sibling package still lives there', () => {
     const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'uniapp-relocation-'))
     temporaryDirectories.push(distDir)

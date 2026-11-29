@@ -36,6 +36,7 @@ interface UniEnv {
 }
 
 let cachedUniEnv: UniEnv | undefined
+let cachedEnvSignature: string | undefined
 
 /**
  * 惰性解析 uni 构建环境变量。
@@ -43,7 +44,9 @@ let cachedUniEnv: UniEnv | undefined
  * 保证 `import { createStrategy } from '@kaitow/wechat-optimizer'` 这类纯导入场景（Bridge、MCP、配置文件加载）不会在模块作用域抛错。
  */
 function resolveUniEnv(): UniEnv {
-  if (cachedUniEnv)
+  // env 变更（切换 UNI_INPUT_DIR 等）必须使缓存失效，否则多构建/测试场景读到旧路径
+  const envSignature = `${process.env.VITE_ROOT_DIR}\u0000${process.env.UNI_INPUT_DIR}\u0000${process.env.UNI_OUTPUT_DIR}`
+  if (cachedUniEnv && cachedEnvSignature === envSignature)
     return cachedUniEnv
 
   /**

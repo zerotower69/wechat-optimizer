@@ -20,6 +20,15 @@ describe('node-modules strategy resolution', () => {
     expect(result).toMatchObject({ strategyName: 'first', result: { chunk: 'pages-a/common/vendor', conflicts: [{ strategyName: 'second', effective: false }] } })
   })
 
+  it('requires an explicit move for a chunk-only strategy', () => {
+    const placement = { chunk: 'pages-demo/common/vendor', subpackages: ['pages-demo'] }
+    expect(createNodeModulesRelocationPlan(placement, 'pkg')).toBeUndefined()
+    expect(createNodeModulesRelocationPlan(placement, 'pkg', true)).toMatchObject({
+      packageNames: ['pkg'],
+      mainCopy: 'keep',
+    })
+  })
+
   it('converts the public move options into a relocation plan', () => {
     expect(createNodeModulesRelocationPlan({
       subpackages: ['pages-demo'],
