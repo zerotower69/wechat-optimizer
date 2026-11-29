@@ -1,7 +1,7 @@
 {
   "name": "@kaitow/wechat-artifact-analyzer",
   "type": "module",
-  "version": "1.0.2-alpha.1",
+  "version": "1.0.2-alpha.2",
   "description": "Read-only analysis for uni-app WeChat Mini Program build artifacts and optional official automation tools",
   "author": {
     "name": "zerotower",
