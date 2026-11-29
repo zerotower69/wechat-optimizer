@@ -42,11 +42,15 @@ jobs:
           test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./packages/wechat-optimizer-core/package.json').version")"
           node scripts/check-publish-manifests.mjs
 
+      # 本次发布范围：core + optimizer 两个包。
+      # 其余 6 包（bridge/inspector/mcp/webpack/artifact-analyzer/inspector-web）本次无变更，
+      # 且其测试依赖 workspace 链接，暂不随本 tag 发布；需要全量发布时改回 publish:packages。
       - name: Publish packages
         run: |
           npm_tag=$(node -p "(require('./packages/wechat-optimizer-core/package.json').version.match(/-([A-Za-z0-9]+)/) || [,'latest'])[1]")
           case "$npm_tag" in alpha|beta|rc) ;; *) npm_tag=latest ;; esac
-          pnpm publish:packages --tag "$npm_tag"
+          pnpm --filter @kaitow/wechat-optimizer-core publish --access public --no-git-checks --tag "$npm_tag" --ignore-scripts
+          pnpm --filter @kaitow/wechat-optimizer publish --access public --no-git-checks --tag "$npm_tag" --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
